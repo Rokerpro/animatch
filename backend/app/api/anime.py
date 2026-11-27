@@ -9,10 +9,12 @@ from sqlalchemy import case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.api.deps import get_optional_user
 from app.core.text import normalize_title_search
 from app.core.throttle import throttle
 from app.db.session import get_db
 from app.models.anime import Anime, Genre, Tag, anime_genres, anime_tags
+from app.models.user import User
 from app.schemas.anime import (
     AnimeCard,
     AnimeDetail,
@@ -27,6 +29,7 @@ from app.services.maturity import (
     load_anime_tag_ranks,
     mature_anime_clause,
 )
+from app.services.rec_events import action_row, record_events
 from app.services.title_search import normalized_title_column, title_search_clause
 
 router = APIRouter(
@@ -353,6 +356,7 @@ async def get_anime_detail(
     id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
     include_mature: Annotated[bool, Query(alias="includeMature")] = False,
+    current_user: Annotated[User | None, Depends(get_optional_user)] = None,
 ) -> AnimeDetail:
     """Returns detailed information for a single anime."""
     stmt = (
@@ -389,4 +393,7 @@ async def get_anime_detail(
         TagDetail(name=row[0], rank=row[1], is_spoiler=row[2]) for row in tag_rows
     ]
 
-    return serialize_anime_detail(anime, tag_details=tag_details)
+    detail = serialize_anime_detail(anime, tag_details=tag_details)
+    if current_user is not None:
+        await record_events(db, [action_row(current_user.id, "view", id)])
+    return detail

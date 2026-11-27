@@ -46,6 +46,7 @@ from app.services.maturity import (
     load_anime_tag_ranks,
     mature_anime_clause,
 )
+from app.services.rec_events import action_row, record_events
 
 router = APIRouter(tags=["list"])
 
@@ -563,7 +564,22 @@ async def put_list_entry(
         )
     )
     entry = result.scalar_one_or_none()
+    events: list[dict] = []
     if entry is None:
+        events.append(
+            action_row(
+                current_user.id,
+                "add_to_list",
+                anime_id,
+                new_status.value if new_status is not None else "planning",
+            )
+        )
+        if new_rating is not None:
+            events.append(action_row(current_user.id, "rate", anime_id, new_rating))
+        if "progress" in provided and payload.progress:
+            events.append(
+                action_row(current_user.id, "progress", anime_id, payload.progress)
+            )
         entry = ListEntry(
             user_id=current_user.id,
             anime_id=anime_id,
@@ -574,6 +590,16 @@ async def put_list_entry(
         )
         db.add(entry)
     else:
+        if new_status is not None and new_status.value != entry.status:
+            events.append(
+                action_row(current_user.id, "status_change", anime_id, new_status.value)
+            )
+        if "rating" in provided and new_rating != entry.rating:
+            events.append(action_row(current_user.id, "rate", anime_id, new_rating))
+        if "progress" in provided and payload.progress != entry.progress:
+            events.append(
+                action_row(current_user.id, "progress", anime_id, payload.progress)
+            )
         if new_status is not None:
             entry.status = new_status.value
         if "rating" in provided:
@@ -584,7 +610,9 @@ async def put_list_entry(
     await db.commit()
     await db.refresh(entry)
     await db.refresh(entry, attribute_names=["anime"])
-    return serialize_list_entry(entry)
+    response = serialize_list_entry(entry)
+    await record_events(db, events)
+    return response
 
 
 @router.delete(
@@ -619,4 +647,5 @@ async def delete_list_entry(
         )
     await db.delete(entry)
     await db.commit()
+    await record_events(db, [action_row(current_user.id, "remove_from_list", anime_id)])
     return ListDeleteResponse(message=f"List entry for anime {anime_id} deleted")

@@ -109,6 +109,12 @@ class Settings(BaseSettings):
     # Minutes between checks for a re-synced catalog; 0 disables the refresher.
     INDEX_REFRESH_MINUTES: int = 0
 
+    # Interaction log for training future models (see app/services/rec_events.py).
+    REC_EVENTS_ENABLED: bool = True
+    REC_EVENTS_RETENTION_DAYS: int = 365
+    # Bump whenever ranking logic changes, so logged impressions say what produced them.
+    REC_ENGINE_VERSION: str = "heuristic-v1"
+
     # Recommendation Engine
     REC_GENRE_DIM_WEIGHT: float = 3.0
     REC_TAG_DIM_WEIGHT: float = 2.0

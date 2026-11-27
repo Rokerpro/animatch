@@ -59,6 +59,7 @@ from app.services.natural_language import (
     resolve_seed_title,
     translate_request,
 )
+from app.services.rec_events import action_row, impression_rows, record_events
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +214,9 @@ async def post_recommendation_request(
         include_mature=effective_mature,
         index=index,
     )
+    await record_events(
+        db, impression_rows(current_user.id, "ask", (r.id for r in results))
+    )
     return NaturalLanguageResponse(
         results=results,
         understood=understood,
@@ -302,6 +306,9 @@ async def post_new_recommendations(
         novelty_weights=novelty_weights if has_profile_signal else None,
         novelty_weight=settings.REC_NEW_NOVELTY_WEIGHT if has_profile_signal else 0.0,
         novelty_reasons=has_profile_signal,
+    )
+    await record_events(
+        db, impression_rows(current_user.id, "new", (r.id for r in results))
     )
     return NewRecommendationsResponse(
         results=results,
@@ -403,6 +410,9 @@ async def post_quiz_recommendations(
         current_user.taste_profile = taste_prof
         await db.commit()
         stored = True
+        await record_events(
+            db, impression_rows(current_user.id, "quiz", (r.id for r in results))
+        )
 
     return QuizResponse(results=results, quizVecStored=stored)
 
@@ -410,6 +420,7 @@ async def post_quiz_recommendations(
 @router.get("/recs/similar/{anime_id}", response_model=list[RecResult])
 async def get_similar_anime(
     anime_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
     n: Annotated[int, Query(ge=1, le=50)] = settings.REC_DEFAULT_N,
     include_mature: Annotated[bool, Query(alias="includeMature")] = False,
     current_user: Annotated[User | None, Depends(get_optional_user)] = None,
@@ -452,6 +463,7 @@ async def get_similar_anime(
         cache_key = (get_index_version(), anime_id, n, effective_mature)
         cached = _similar_cache.get(cache_key)
         if cached is not None:
+            await _log_similar(db, current_user, cached)
             return cached
 
     try:
@@ -471,7 +483,17 @@ async def get_similar_anime(
 
     if cache_key is not None:
         _similar_cache.set(cache_key, results)
+    await _log_similar(db, current_user, results)
     return results
+
+
+async def _log_similar(
+    db: AsyncSession, user: User | None, results: list[RecResult]
+) -> None:
+    if user is not None:
+        await record_events(
+            db, impression_rows(user.id, "similar", (r.id for r in results))
+        )
 
 
 @router.get("/recs/me", response_model=list[RecResult])
@@ -567,13 +589,17 @@ async def get_my_recommendations(
     # - Quiz prior blending
     # - Excluding list entries
     # - Salient feature gate
-    return recommend_from_profile(
+    results = recommend_from_profile(
         user_items=user_items,
         n=n,
         include_mature=effective_mature,
         quiz_prior_vec=quiz_prior,
         index=index,
     )
+    await record_events(
+        db, impression_rows(current_user.id, "for_you", (r.id for r in results))
+    )
+    return results
 
 
 @router.get("/recs/feedback", response_model=RecFeedbackResponse)
@@ -604,6 +630,9 @@ async def put_rec_feedback(
         db.add(RecFeedback(user_id=current_user.id, anime_id=anime_id))
         await db.commit()
         hidden.add(anime_id)
+        await record_events(
+            db, [action_row(current_user.id, "not_interested", anime_id)]
+        )
     return RecFeedbackResponse(anime_ids=sorted(hidden))
 
 
@@ -615,12 +644,16 @@ async def delete_rec_feedback(
     _: Annotated[None, Depends(verify_csrf)],
 ) -> RecFeedbackResponse:
     """Undo "not interested" for a title. Idempotent."""
-    await db.execute(
+    removed = await db.execute(
         delete(RecFeedback).where(
             RecFeedback.user_id == current_user.id,
             RecFeedback.anime_id == anime_id,
         )
     )
     await db.commit()
+    if removed.rowcount:
+        await record_events(
+            db, [action_row(current_user.id, "undo_not_interested", anime_id)]
+        )
     ids = await load_hidden_ids(db, current_user.id)
     return RecFeedbackResponse(anime_ids=sorted(ids))

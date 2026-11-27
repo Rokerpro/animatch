@@ -149,6 +149,20 @@ docker compose up --build
 - Backend API: `http://localhost:8000/api/health`
 - Frontend UI: `http://localhost:3000`
 
+### Recommendation event log
+
+Signed-in users' recommendation impressions, detail views, list changes and
+"not interested" marks are stored in `rec_events` as training data for future
+models. Signed-out requests are not logged. Set `REC_EVENTS_ENABLED=false` to
+stop logging.
+
+```bash
+# Run daily: deletes events older than REC_EVENTS_RETENTION_DAYS (default 365)
+cd backend && .venv/bin/python -m app.cli purge-rec-events
+# Training snapshot as JSON Lines, with pseudonymous user ids
+cd backend && .venv/bin/python -m app.cli export-rec-events --out events.jsonl
+```
+
 ---
 
 ## 📁 Repository Structure
