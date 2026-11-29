@@ -102,6 +102,10 @@ class Settings(BaseSettings):
     NL_TIMEOUT_SECONDS: float = 10.0
     NL_DAILY_LIMIT: int = 20
 
+    # MyAnimeList API client ID for importing a public list by username.
+    MAL_CLIENT_ID: str = ""
+    MAL_TIMEOUT_SECONDS: float = 15.0
+
     # Adult-flagged tags only make a title mature when their AniList rank meets
     # this relevance percentage. isAdult, Hentai, and Ecchi remain hard rules.
     MATURE_TAG_MIN_RANK: int = 60

@@ -19,7 +19,10 @@ router = APIRouter(tags=["Health"])
 @router.get("/features", response_model=FeaturesResponse)
 async def get_features() -> FeaturesResponse:
     """Return public feature availability without exposing configuration."""
-    return FeaturesResponse(natural_language=bool(settings.GEMINI_API_KEY.strip()))
+    return FeaturesResponse(
+        natural_language=bool(settings.GEMINI_API_KEY.strip()),
+        mal_username_import=bool(settings.MAL_CLIENT_ID.strip()),
+    )
 
 
 class HealthResponse(BaseModel):

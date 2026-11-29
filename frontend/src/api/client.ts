@@ -243,6 +243,17 @@ export const api = {
       body: file,
     });
   },
+  importMALUsername: async (username: string, dryRun: boolean) => {
+    const csrf = await api.csrf();
+    return request<MALImportResponse>(
+      `/api/list/import/username?dry_run=${dryRun}`,
+      {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf.csrf_token },
+        body: JSON.stringify({ username }),
+      }
+    );
+  },
   deleteListEntry: async (animeId: number) => {
     const csrf = await api.csrf();
     return request<{ message: string }>(`/api/list/${animeId}`, {

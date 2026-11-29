@@ -209,6 +209,7 @@ export interface MALImportResponse {
 }
 export interface FeaturesResponse {
   natural_language: boolean;
+  mal_username_import?: boolean;
 }
 export interface NaturalLanguageRequest {
   text: string;

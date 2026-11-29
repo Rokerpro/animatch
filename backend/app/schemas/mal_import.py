@@ -14,6 +14,17 @@ class MALImportOptions(BaseModel):
     )
 
 
+class MALUsernameImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(
+        min_length=2,
+        max_length=16,
+        pattern=r"^[A-Za-z0-9_-]+$",
+        description="Public MyAnimeList username.",
+    )
+
+
 class MALUnmatchedEntry(BaseModel):
     title: str
     mal_id: int
