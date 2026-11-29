@@ -47,12 +47,12 @@ async def _headers(client, register_user, email: str) -> dict[str, str]:
 @pytest.mark.asyncio
 async def test_auth_csrf_features_and_missing_key(client, register_user, monkeypatch):
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
-    assert (await client.get("/api/features")).json() == {"natural_language": False}
+    assert (await client.get("/api/features")).json()["natural_language"] is False
     assert (
         await client.post("/api/recs/ask", json={"text": "something tense"})
     ).status_code == 401
     headers = await _headers(client, register_user, "ask-auth@example.com")
-    assert (await client.get("/api/features")).json() == {"natural_language": False}
+    assert (await client.get("/api/features")).json()["natural_language"] is False
     assert (
         await client.post("/api/recs/ask", json={"text": "something tense"})
     ).status_code == 403
@@ -89,7 +89,7 @@ async def test_text_validation_and_success_understood_shape(
         )
         assert rejected.status_code == 422
 
-    assert (await client.get("/api/features")).json() == {"natural_language": True}
+    assert (await client.get("/api/features")).json()["natural_language"] is True
     route = respx.post(GEMINI_URL).mock(
         return_value=httpx.Response(200, json=VALID_TRANSLATION)
     )

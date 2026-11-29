@@ -16,6 +16,8 @@ vi.mock("../src/api/client", async (load) => {
       ...actual.api,
       quiz: vi.fn(),
       importMALList: vi.fn(),
+      importMALUsername: vi.fn(),
+      features: vi.fn(),
       csrf: vi.fn(),
     },
   };
@@ -69,6 +71,11 @@ beforeEach(() => {
   });
   vi.mocked(api.csrf).mockResolvedValue({ csrf_token: "csrf" });
   vi.mocked(api.importMALList).mockResolvedValue(preview);
+  vi.mocked(api.importMALUsername).mockResolvedValue(preview);
+  vi.mocked(api.features).mockResolvedValue({
+    natural_language: false,
+    mal_username_import: true,
+  });
   vi.mocked(api.quiz).mockResolvedValue([
     {
       id: "mood",
@@ -181,5 +188,63 @@ describe("MyAnimeList import", () => {
     expect(
       screen.getByRole("link", { name: "Create account" })
     ).toHaveAttribute("href", "/register?next=%2Fimport");
+  });
+  it("previews and imports a public list by username", async () => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderPage(client);
+    const input = await screen.findByLabelText("Import by username");
+    fireEvent.change(input, { target: { value: "bad name!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a MyAnimeList username"
+    );
+    expect(api.importMALUsername).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "  someone  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    expect(await screen.findByText("Unknown Show")).toBeInTheDocument();
+    expect(api.importMALUsername).toHaveBeenCalledWith("someone", true);
+    expect(screen.getByText("someone")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import 2 titles" }));
+    await screen.findByRole("heading", { name: "Import complete" });
+    expect(api.importMALUsername).toHaveBeenLastCalledWith("someone", false);
+    expect(api.importMALList).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["list"] })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use another username" })
+    );
+    expect(
+      await screen.findByLabelText("Import by username")
+    ).toBeInTheDocument();
+  });
+  it("shows username errors from the server", async () => {
+    vi.mocked(api.importMALUsername).mockRejectedValueOnce(
+      new Error("This MyAnimeList list is private.")
+    );
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Import by username"), {
+      target: { value: "hidden_user" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This MyAnimeList list is private."
+    );
+  });
+  it("hides the username option when the server has no MAL client ID", async () => {
+    vi.mocked(api.features).mockResolvedValue({ natural_language: false });
+    renderPage();
+    await waitFor(() => expect(api.features).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Import by username")).toBeNull();
+    expect(
+      screen.getByLabelText("MyAnimeList export file")
+    ).toBeInTheDocument();
   });
 });

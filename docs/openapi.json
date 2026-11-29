@@ -564,6 +564,59 @@
         }
       }
     },
+    "/api/anime/{id}/seasons": {
+      "get": {
+        "tags": [
+          "anime"
+        ],
+        "summary": "Get Anime Seasons",
+        "description": "Main story (PREQUEL/SEQUEL chain) in release order, plus related extras.\n\nMature titles are dropped on the server, and linked titles outside the\ncatalog are left out without breaking the chain. A standalone show returns\nempty lists.",
+        "operationId": "get_anime_seasons_api_anime__id__seasons_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "includeMature",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includemature"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/csrf": {
       "get": {
         "tags": [
@@ -2144,6 +2197,180 @@
                 "type": "string",
                 "format": "binary",
                 "description": "Raw MyAnimeList XML bytes. Gzip-compressed XML is detected by its magic bytes."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/list/import/username": {
+      "post": {
+        "tags": [
+          "list"
+        ],
+        "summary": "Import Mal Username",
+        "description": "Imports a public MyAnimeList anime list by username through the official MAL API. Matching, skipping and `dry_run` behave exactly like the XML import.",
+        "operationId": "import_mal_username_api_list_import_username_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Report the import without writing entries.",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Report the import without writing entries."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MALUsernameImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MALImportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid CSRF token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown MAL username.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The MyAnimeList list is private or empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Import exceeds an XML size or entry limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "MyAnimeList failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No MAL client ID is configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
               }
             }
           }
@@ -3833,11 +4060,94 @@
         "title": "ExplanationSchema",
         "description": "Structured explanation attached to every recommendation result."
       },
+      "ExtraItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "coverImage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverimage"
+          },
+          "coverColor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covercolor"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "relation": {
+            "type": "string",
+            "title": "Relation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "relation"
+        ],
+        "title": "ExtraItem"
+      },
       "FeaturesResponse": {
         "properties": {
           "natural_language": {
             "type": "boolean",
             "title": "Natural Language"
+          },
+          "mal_username_import": {
+            "type": "boolean",
+            "title": "Mal Username Import",
+            "default": false
           }
         },
         "type": "object",
@@ -4023,6 +4333,12 @@
             ],
             "title": "Rating",
             "description": "Optional 1-10 rating. Omission retains an existing rating; null clears it. A rating-only request for a new entry creates it as planning."
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Progress",
+            "description": "Optional count of episodes watched. Omission retains the existing value. Cannot exceed the title's episode count when it is known."
           }
         },
         "additionalProperties": false,
@@ -4057,6 +4373,10 @@
             ],
             "title": "Rating"
           },
+          "progress": {
+            "type": "integer",
+            "title": "Progress"
+          },
           "source": {
             "type": "string",
             "enum": [
@@ -4083,6 +4403,7 @@
           "anime",
           "status",
           "rating",
+          "progress",
           "source",
           "addedAt",
           "updatedAt"
@@ -4259,6 +4580,107 @@
           "mal_id"
         ],
         "title": "MALUnmatchedEntry"
+      },
+      "MALUsernameImportRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Username",
+            "description": "Public MyAnimeList username."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "title": "MALUsernameImportRequest"
+      },
+      "MainStoryItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "coverImage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverimage"
+          },
+          "coverColor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covercolor"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "position",
+          "isCurrent"
+        ],
+        "title": "MainStoryItem"
       },
       "NaturalLanguageRequest": {
         "properties": {
@@ -4875,6 +5297,26 @@
         ],
         "title": "ResetPasswordRequest",
         "description": "Schema for completing a password reset."
+      },
+      "SeasonsResponse": {
+        "properties": {
+          "main": {
+            "items": {
+              "$ref": "#/components/schemas/MainStoryItem"
+            },
+            "type": "array",
+            "title": "Main"
+          },
+          "extras": {
+            "items": {
+              "$ref": "#/components/schemas/ExtraItem"
+            },
+            "type": "array",
+            "title": "Extras"
+          }
+        },
+        "type": "object",
+        "title": "SeasonsResponse"
       },
       "TagDetail": {
         "properties": {

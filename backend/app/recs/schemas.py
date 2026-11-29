@@ -137,6 +137,7 @@ class NaturalLanguageResponse(BaseModel):
 
 class FeaturesResponse(BaseModel):
     natural_language: bool
+    mal_username_import: bool = False
 
 
 class RecStartRequest(BaseModel):

@@ -50,6 +50,7 @@ Key environment variables:
 - `GEMINI_API_KEY`: Google Gemini API key (for LLM discovery layer).
 - `NL_MAX_CHARS`, `NL_TIMEOUT_SECONDS`, `NL_DAILY_LIMIT`: natural-language request size, provider timeout, and per-user daily quota.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Optional Google OAuth credentials.
+- `MAL_CLIENT_ID`: Optional MyAnimeList API client ID for importing a public list by username.
 
 ### Google OAuth Setup (Optional)
 Email and password authentication works out of the box without Google credentials. To enable Google Sign-In:
@@ -75,6 +76,14 @@ Get a Gemini API key from Google AI Studio and set `GEMINI_API_KEY` in
 `backend/.env`. The natural-language box stays hidden when the key is empty.
 The default per-user limit is 20 requests per UTC day; `NL_DAILY_LIMIT` can
 change that value.
+
+### Enable MyAnimeList username import
+
+Register an app at https://myanimelist.net/apiconfig and set its Client ID as
+`MAL_CLIENT_ID` in `backend/.env`. Users can then import a public MAL list by
+username instead of uploading an export file. Only the Client ID is needed
+because public lists do not require OAuth. The username field stays hidden
+when the ID is empty.
 
 ## 🔐 Accounts and Authentication (Phase 3)
 

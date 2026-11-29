@@ -126,6 +126,36 @@
   box-shadow: var(--ring);
 }
 
+.import-sources {
+  display: grid;
+  min-width: 0;
+}
+
+.import-username {
+  display: grid;
+  gap: 8px;
+}
+
+.import-username .field {
+  font-size: var(--text-21);
+  font-weight: 400;
+}
+
+.import-username-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.import-username-row .primary-action {
+  flex: none;
+  height: 48px;
+}
+
+.import-or {
+  margin: 32px 0;
+}
+
 .import-below {
   display: grid;
   gap: 24px;
@@ -330,5 +360,9 @@
 
   .import-drop-zone {
     min-height: 260px;
+  }
+
+  .import-username-row {
+    flex-direction: column;
   }
 }
