@@ -14,9 +14,11 @@
   right: calc(50% - 50vw);
   left: calc(50% - 50vw);
   height: 700px;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--cover, transparent) 14%, transparent) 0%,
+  /* Keep the tint subtle and local to the covers so saturated cover colours
+     (bright greens, reds) don't wash the whole hero into a muddy cast. */
+  background: radial-gradient(
+    ellipse 45% 60% at 72% 40%,
+    color-mix(in srgb, var(--cover, transparent) 7%, transparent) 0%,
     transparent 100%
   );
   content: "";
