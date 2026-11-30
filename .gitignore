@@ -89,3 +89,6 @@ ml-artifacts/
 *.joblib
 *.onnx
 *.safetensors
+
+# Local scratch notes and eval runs
+docs/scratch/
