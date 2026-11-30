@@ -97,10 +97,9 @@ async def purge_old_events(db: AsyncSession, now: datetime | None = None) -> int
 
 def pseudonymous_user_id(user_id: int) -> str:
     """Stable per-user key for training files, unlinkable without the server secret."""
-    # shortcut: reuses JWT_SECRET_KEY, so rotating it changes every key; add a
-    # dedicated salt setting if training files must survive secret rotation.
+    key = settings.REC_EXPORT_SALT or settings.JWT_SECRET_KEY
     return hmac.new(
-        settings.JWT_SECRET_KEY.encode(),
+        key.encode(),
         f"rec-events:{user_id}".encode(),
         hashlib.sha256,
     ).hexdigest()[:16]

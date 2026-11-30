@@ -416,6 +416,26 @@ def export_rec_events(
     typer.echo(f"Wrote {asyncio.run(_run())} rec events to {out}.")
 
 
+@app.command("export-training-snapshot")
+def export_training_snapshot(
+    out: Annotated[str, typer.Option(help="Directory to write the snapshot into.")],
+) -> None:
+    """Write catalog, lists, events and a manifest for model training."""
+    from pathlib import Path
+
+    from app.db.session import AsyncSessionLocal
+    from app.services.training_export import write_training_snapshot
+
+    async def _run() -> dict[str, Any]:
+        async with AsyncSessionLocal() as session:
+            return await write_training_snapshot(session, Path(out))
+
+    manifest = asyncio.run(_run())
+    for name, info in manifest["files"].items():
+        typer.echo(f"{name}: {info['rows']} rows")
+    typer.echo(f"Snapshot written to {out}.")
+
+
 logger = logging.getLogger(__name__)
 
 

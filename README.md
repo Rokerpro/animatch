@@ -170,7 +170,15 @@ stop logging.
 cd backend && .venv/bin/python -m app.cli purge-rec-events
 # Training snapshot as JSON Lines, with pseudonymous user ids
 cd backend && .venv/bin/python -m app.cli export-rec-events --out events.jsonl
+# Full snapshot for model training: catalog, lists, events and manifest.json.
+# Mature titles are left out of every file.
+cd backend && .venv/bin/python -m app.cli export-training-snapshot --out training-snapshot
 ```
+
+Set `REC_EXPORT_SALT` to a long random value so pseudonymous ids in exports
+stay the same when `JWT_SECRET_KEY` is rotated. Snapshots and model files are
+gitignored and excluded from Docker images. Model training is not part of this
+repository.
 
 ---
 

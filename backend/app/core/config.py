@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     REC_EVENTS_RETENTION_DAYS: int = 365
     # Bump whenever ranking logic changes, so logged impressions say what produced them.
     REC_ENGINE_VERSION: str = "heuristic-v1"
+    # Key for pseudonymous user ids in training exports. Falls back to
+    # JWT_SECRET_KEY when empty, which ties export ids to that secret.
+    REC_EXPORT_SALT: str = ""
 
     # Recommendation Engine
     REC_GENRE_DIM_WEIGHT: float = 3.0
