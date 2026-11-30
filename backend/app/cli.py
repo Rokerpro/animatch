@@ -364,6 +364,58 @@ def start_demo(
     asyncio.run(_run())
 
 
+@app.command("purge-rec-events")
+def purge_rec_events() -> None:
+    """Delete rec events older than REC_EVENTS_RETENTION_DAYS. Run daily."""
+    from app.db.session import AsyncSessionLocal
+    from app.services.rec_events import purge_old_events
+
+    async def _run() -> int:
+        async with AsyncSessionLocal() as session:
+            return await purge_old_events(session)
+
+    typer.echo(f"Deleted {asyncio.run(_run())} rec events.")
+
+
+@app.command("export-rec-events")
+def export_rec_events(
+    out: Annotated[str, typer.Option(help="Path of the JSON Lines file to write.")],
+) -> None:
+    """Write all rec events as JSON Lines with pseudonymous user ids, for training."""
+    import json
+
+    from sqlalchemy import select
+
+    from app.db.session import AsyncSessionLocal
+    from app.models.rec_event import RecEvent
+    from app.services.rec_events import pseudonymous_user_id
+
+    async def _run() -> int:
+        count = 0
+        async with AsyncSessionLocal() as session:
+            stream = await session.stream_scalars(
+                select(RecEvent).order_by(RecEvent.id)
+            )
+            with open(out, "w", encoding="utf-8") as fh:
+                async for e in stream:
+                    row = {
+                        "user": pseudonymous_user_id(e.user_id),
+                        "event_type": e.event_type,
+                        "anime_id": e.anime_id,
+                        "surface": e.surface,
+                        "request_id": e.request_id,
+                        "position": e.position,
+                        "engine_version": e.engine_version,
+                        "value": e.value,
+                        "created_at": e.created_at.isoformat(),
+                    }
+                    fh.write(json.dumps(row) + "\n")
+                    count += 1
+        return count
+
+    typer.echo(f"Wrote {asyncio.run(_run())} rec events to {out}.")
+
+
 logger = logging.getLogger(__name__)
 
 
