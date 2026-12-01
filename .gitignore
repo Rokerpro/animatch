@@ -92,3 +92,6 @@ ml-artifacts/
 
 # Local scratch notes and eval runs
 docs/scratch/
+
+playwright-report/
+test-results/
