@@ -1041,8 +1041,13 @@ def recommend_from_quiz(
     novelty_weights: dict[str, float] | None = None,
     novelty_weight: float = 0.0,
     novelty_reasons: bool = False,
+    ml_ranker: MLRanker | None = None,
+    user_items: list[dict[str, Any]] | None = None,
 ) -> list[RecResult]:
-    """Endpoint 4c: Recommends anime based on quiz answers with soft penalties."""
+    """Endpoint 4c: Recommends anime based on quiz answers with soft penalties.
+
+    With ml_ranker and user_items (/recs/new), an external ranker reorders the top pool.
+    """
     if index is None:
         index = get_index()
     if index.is_empty():
@@ -1111,6 +1116,10 @@ def recommend_from_quiz(
                 else 0.0
             )
         final_scores = final_scores + novelty_weight * novelty_scores
+    if ml_ranker is not None and user_items:
+        final_scores = apply_ml_rank(
+            final_scores, candidates, user_items, index, ml_ranker
+        )
 
     # Collapse franchises to one entry per franchise
     collapsed = _collapse_franchises(

@@ -104,7 +104,7 @@ class MLScorer:
         return scores, blend
 
     def rank(
-        self, items: list[dict[str, Any]], candidates: list[int]
+        self, items: list[dict[str, Any]], candidates: list[int], path: str = "/rank"
     ) -> list[float | None] | None:
         """For you: a score per candidate (higher first), given the user's list."""
         payload = {
@@ -118,12 +118,18 @@ class MLScorer:
             ],
             "candidates": candidates,
         }
-        got = self._post("/rank", payload, len(candidates))
+        got = self._post(path, payload, len(candidates))
         if got is None:
             return None
         _, scores, version = got
         self.version = version
         return scores
+
+    def rank_new(
+        self, items: list[dict[str, Any]], candidates: list[int]
+    ) -> list[float | None] | None:
+        """New to you: same contract as rank(), served by the discovery ranker."""
+        return self.rank(items, candidates, "/rank/new")
 
     def engine_version(self) -> str:
         """What produced the ranking, as stored on impressions (column holds 32 chars)."""

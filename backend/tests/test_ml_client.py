@@ -232,3 +232,55 @@ async def test_for_you_uses_ranker_and_logs_version(
     assert set(versions[len(plain) :]) == {
         f"{settings.REC_ENGINE_VERSION}+ml-ranker123"
     }
+
+
+@pytest.mark.asyncio
+async def test_new_recs_use_discovery_ranker_only_with_a_profile(
+    client, indexed, register_user, db_session, service
+):
+    set_handler, calls = service
+    quiz = {"quiz_answers": {"mood": "epic", "length": "any", "era": "any"}}
+    set_handler(lambda r: httpx.Response(500))
+
+    # No list or likes: quiz fallback, the ranker is never asked.
+    headers = {"X-CSRF-Token": await register_user("ml-new-empty@example.com")}
+    first = await client.post("/api/recs/new?n=5", json=quiz, headers=headers)
+    assert first.json()["mode"] == "quiz_fallback" and not calls
+
+    headers = {"X-CSRF-Token": await register_user("ml-new@example.com")}
+    for anime_id, rating in {154587: 10, 16498: 9, 5114: 4}.items():
+        await client.put(
+            f"/api/list/{anime_id}",
+            json={"status": "completed", "rating": rating},
+            headers=headers,
+        )
+    set_handler(lambda r: httpx.Response(503))
+    response = await client.post("/api/recs/new?n=5", json=quiz, headers=headers)
+    assert response.json()["mode"] == "novelty"
+    plain = [r["id"] for r in response.json()["results"]]
+    assert len(plain) >= 2 and calls[-1].url.path == "/rank/new"
+
+    favourite = plain[-1]
+
+    def boost(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/rank/new"
+        body = json.loads(request.content)
+        assert {it["id"] for it in body["items"]} >= {154587}
+        scores = [1.0 if c == favourite else 0.0 for c in body["candidates"]]
+        return answer(scores, version="newrank1")(request)
+
+    ml_client.reset_ml_state()
+    set_handler(boost)
+    response = await client.post("/api/recs/new?n=5", json=quiz, headers=headers)
+    assert [r["id"] for r in response.json()["results"]][0] == favourite
+
+    db_session.expire_all()
+    versions = [
+        e.engine_version
+        for e in (await db_session.execute(select(RecEvent).order_by(RecEvent.id)))
+        .scalars()
+        .all()
+        if e.surface == "new"
+    ]
+    assert versions[-1] == f"{settings.REC_ENGINE_VERSION}+ml-newrank1"
+    assert settings.REC_ENGINE_VERSION in versions

@@ -307,7 +307,10 @@ async def post_new_recommendations(
         for pos, name in enumerate(index.all_tags):
             novelty_weights[f"tag:{name}"] = float(taste_vec[index.tag_start + pos])
 
-    results = recommend_from_quiz(
+    # The discovery ranker learned from lists, so it only runs with a profile signal.
+    scorer = get_ml_scorer() if has_profile_signal else None
+    run = partial(
+        recommend_from_quiz,
         answers=payload.quiz_answers,
         n=min(n, settings.REC_MAX_N),
         include_mature=include_mature or current_user.show_mature,
@@ -318,9 +321,19 @@ async def post_new_recommendations(
         novelty_weights=novelty_weights if has_profile_signal else None,
         novelty_weight=settings.REC_NEW_NOVELTY_WEIGHT if has_profile_signal else 0.0,
         novelty_reasons=has_profile_signal,
+        ml_ranker=scorer.rank_new if scorer else None,
+        user_items=user_items,
     )
+    # The ranker makes a blocking HTTP call, so keep it off the event loop.
+    results = await run_in_threadpool(run) if scorer else run()
     await record_events(
-        db, impression_rows(current_user.id, "new", (r.id for r in results))
+        db,
+        impression_rows(
+            current_user.id,
+            "new",
+            (r.id for r in results),
+            engine_version=scorer.engine_version() if scorer else None,
+        ),
     )
     return NewRecommendationsResponse(
         results=results,
