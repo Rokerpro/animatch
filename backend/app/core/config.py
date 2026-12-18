@@ -121,6 +121,12 @@ class Settings(BaseSettings):
     # Key for pseudonymous user ids in training exports. Falls back to
     # JWT_SECRET_KEY when empty, which ties export ids to that secret.
     REC_EXPORT_SALT: str = ""
+    # Optional external scoring service for similar titles. Empty disables it;
+    # any failure falls back to the built-in ranking.
+    REC_ML_URL: str = ""
+    REC_ML_TOKEN: str = ""
+    REC_ML_TIMEOUT_SECONDS: float = 0.3
+    REC_ML_COOLDOWN_SECONDS: float = 30.0
 
     # Recommendation Engine
     REC_GENRE_DIM_WEIGHT: float = 3.0

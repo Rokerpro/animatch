@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Any
 
 import numpy as np
@@ -18,6 +19,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, s
 from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user, get_optional_user, verify_csrf
 from app.core.config import settings
@@ -36,6 +38,7 @@ from app.recs.engine import (
     recommend_from_start,
     recommend_similar,
 )
+from app.recs.ml_client import get_ml_scorer
 from app.recs.quiz import build_quiz_vector, get_quiz_questions
 from app.recs.schemas import (
     NaturalLanguageRequest,
@@ -66,7 +69,10 @@ logger = logging.getLogger(__name__)
 # Similar-title results without a taste profile depend only on the request and the
 # index, so they are cached. The index version is part of the key, so a rebuilt
 # index never serves stale results.
-_similar_cache: TTLCache[list[RecResult]] = TTLCache(max_entries=512, ttl_seconds=600)
+# Values keep the engine version that produced them, for impression logging.
+_similar_cache: TTLCache[tuple[list[RecResult], str]] = TTLCache(
+    max_entries=512, ttl_seconds=600
+)
 
 router = APIRouter(
     tags=["recommendations"],
@@ -463,36 +469,48 @@ async def get_similar_anime(
         cache_key = (get_index_version(), anime_id, n, effective_mature)
         cached = _similar_cache.get(cache_key)
         if cached is not None:
-            await _log_similar(db, current_user, cached)
-            return cached
+            await _log_similar(db, current_user, *cached)
+            return cached[0]
 
+    scorer = get_ml_scorer()
+    run = partial(
+        recommend_similar,
+        anime_id=anime_id,
+        n=n,
+        include_mature=effective_mature,
+        user_items=user_items,
+        quiz_prior_vec=quiz_prior,
+        index=index,
+        ml_scorer=scorer,
+    )
     try:
-        results = recommend_similar(
-            anime_id=anime_id,
-            n=n,
-            include_mature=effective_mature,
-            user_items=user_items,
-            quiz_prior_vec=quiz_prior,
-            index=index,
-        )
+        # The scorer makes a blocking HTTP call, so keep it off the event loop.
+        results = await run_in_threadpool(run) if scorer else run()
     except MatureSeedError as err:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Anime not found or is restricted content.",
         ) from err
 
+    engine_version = scorer.engine_version() if scorer else settings.REC_ENGINE_VERSION
     if cache_key is not None:
-        _similar_cache.set(cache_key, results)
-    await _log_similar(db, current_user, results)
+        _similar_cache.set(cache_key, (results, engine_version))
+    await _log_similar(db, current_user, results, engine_version)
     return results
 
 
 async def _log_similar(
-    db: AsyncSession, user: User | None, results: list[RecResult]
+    db: AsyncSession, user: User | None, results: list[RecResult], engine_version: str
 ) -> None:
     if user is not None:
         await record_events(
-            db, impression_rows(user.id, "similar", (r.id for r in results))
+            db,
+            impression_rows(
+                user.id,
+                "similar",
+                (r.id for r in results),
+                engine_version=engine_version,
+            ),
         )
 
 

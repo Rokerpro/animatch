@@ -180,6 +180,14 @@ stay the same when `JWT_SECRET_KEY` is rotated. Snapshots and model files are
 gitignored and excluded from Docker images. Model training is not part of this
 repository.
 
+Similar titles can optionally be re-ranked by an external scoring service. Set
+`REC_ML_URL` (and `REC_ML_TOKEN` if the service needs one). The app sends the
+candidates it already picked and mixes the returned scores into its own, so the
+service can never add a title the app would hide. On any error or after
+`REC_ML_TIMEOUT_SECONDS` (default 0.3) the built-in ranking is used, and the
+service is skipped for `REC_ML_COOLDOWN_SECONDS` (default 30). Impressions ranked
+with the service carry its model version in `engine_version`.
+
 ---
 
 ## 📁 Repository Structure

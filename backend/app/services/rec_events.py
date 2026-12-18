@@ -26,7 +26,10 @@ logger = logging.getLogger(__name__)
 
 
 def impression_rows(
-    user_id: int, surface: str, anime_ids: Iterable[int]
+    user_id: int,
+    surface: str,
+    anime_ids: Iterable[int],
+    engine_version: str | None = None,
 ) -> list[dict[str, Any]]:
     """One row per shown title, sharing a request id so a batch can be rebuilt."""
     request_id = uuid4().hex
@@ -38,7 +41,7 @@ def impression_rows(
             "surface": surface,
             "request_id": request_id,
             "position": position,
-            "engine_version": settings.REC_ENGINE_VERSION,
+            "engine_version": engine_version or settings.REC_ENGINE_VERSION,
         }
         for position, anime_id in enumerate(anime_ids)
     ]

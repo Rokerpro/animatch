@@ -73,6 +73,7 @@ from app.recs.explain import (
     is_salient_tag,
     shared_salient_features,
 )
+from app.recs.ml_client import MLAnswer
 from app.recs.quiz import (
     apply_quiz_length_gate,
     apply_quiz_soft_penalties,
@@ -180,6 +181,18 @@ def rank_norm(
     sorted_s = np.sort(scores_arr)
     ranks = np.searchsorted(sorted_s, scores_arr, side="left").astype(np.float64)
     return ranks / (n - 1)
+
+
+def blend_ml_scores(cos: np.ndarray, answer: MLAnswer | None) -> np.ndarray:
+    """(1 - w) * content cosine + w * external score; titles it didn't score keep their cosine."""
+    if answer is None:
+        return cos
+    scores, weight = answer
+    out = cos.astype(np.float64)
+    for i, s in enumerate(scores):
+        if s is not None:
+            out[i] = (1.0 - weight) * out[i] + weight * s
+    return out
 
 
 def compute_final_score(
@@ -572,6 +585,7 @@ def recommend_similar(
     user_items: list[dict[str, Any]] | None = None,
     quiz_prior_vec: np.ndarray | None = None,
     index: VectorIndex | None = None,
+    ml_scorer: Callable[[list[int], list[int]], MLAnswer | None] | None = None,
 ) -> list[RecResult]:
     """Endpoint 4a / 4b: Recommends similar anime given a seed anime_id.
 
@@ -624,6 +638,12 @@ def recommend_similar(
 
     # 1. Cosine similarity to seed
     seed_cos = cand_matrix @ seed_vec
+    # Ranking may blend in external scores; shown similarity and reasons stay on content.
+    rank_cos = seed_cos
+    if ml_scorer is not None:
+        rank_cos = blend_ml_scores(
+            seed_cos, ml_scorer([anime_id], [index.records[i].id for i in candidates])
+        )
 
     # Check for taste signal
     taste_vec = None
@@ -647,14 +667,14 @@ def recommend_similar(
     if has_taste and taste_vec is not None:
         taste_cos = cand_matrix @ taste_vec
         blended_cos = (
-            settings.REC_ALPHA * seed_cos + (1.0 - settings.REC_ALPHA) * taste_cos
+            settings.REC_ALPHA * rank_cos + (1.0 - settings.REC_ALPHA) * taste_cos
         )
         sim_scores = _relevance_scores(blended_cos)
         taste_scores = _relevance_scores(taste_cos)
         final_scores = compute_final_score(sim_scores, cand_q_scores)
     else:
         # Fallback to pure similarity (logged-out or empty taste)
-        sim_scores = _relevance_scores(seed_cos)
+        sim_scores = _relevance_scores(rank_cos)
         final_scores = compute_final_score(sim_scores, cand_q_scores)
         taste_cos = seed_cos  # alias so raw_cosines below is always seed_cos
 
