@@ -75,3 +75,23 @@ graphify-out/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Model training lives in a separate private project. Never commit training
+# data snapshots or model files to this repo.
+animatch-ml/
+training-snapshot*/
+ml-artifacts/
+*.jsonl
+*.npy
+*.npz
+*.pt
+*.pkl
+*.joblib
+*.onnx
+*.safetensors
+
+# Local scratch notes and eval runs
+docs/scratch/
+
+playwright-report/
+test-results/

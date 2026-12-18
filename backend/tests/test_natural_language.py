@@ -209,11 +209,11 @@ async def test_provider_failures_are_generic_and_logs_are_secret_safe(
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_daily_quota_resets_and_is_isolated_by_user(
+async def test_weekly_quota_resets_and_is_isolated_by_user(
     client, register_user, monkeypatch, db_session
 ):
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-secret")
-    monkeypatch.setattr(settings, "NL_DAILY_LIMIT", 1)
+    monkeypatch.setattr(settings, "NL_WEEKLY_LIMIT", 1)
     first_headers = await _headers(client, register_user, "ask-quota-a@example.com")
     respx.post(GEMINI_URL).mock(
         return_value=httpx.Response(
@@ -239,7 +239,7 @@ async def test_daily_quota_resets_and_is_isolated_by_user(
         "/api/recs/ask", json={"text": "another show"}, headers=first_headers
     )
     assert capped.status_code == 429
-    assert capped.json()["code"] == "natural_language_daily_limit"
+    assert capped.json()["code"] == "natural_language_weekly_limit"
 
     second_headers = await _headers(client, register_user, "ask-quota-b@example.com")
     isolated = await client.post(
@@ -255,7 +255,7 @@ async def test_daily_quota_resets_and_is_isolated_by_user(
             NaturalLanguageUsage.user_id == first_user.id
         )
     )
-    row.usage_date = (datetime.now(UTC) - timedelta(days=1)).date()
+    row.usage_date = (datetime.now(UTC) - timedelta(days=8)).date()
     await db_session.commit()
     # Restore first user's authenticated session before verifying next-day access.
     login = await client.post(
@@ -264,7 +264,7 @@ async def test_daily_quota_resets_and_is_isolated_by_user(
     )
     first_headers = {"X-CSRF-Token": login.cookies[settings.CSRF_COOKIE_NAME]}
     reset = await client.post(
-        "/api/recs/ask", json={"text": "tomorrow's show"}, headers=first_headers
+        "/api/recs/ask", json={"text": "next week show"}, headers=first_headers
     )
     assert reset.status_code == 200
 

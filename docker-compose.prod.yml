@@ -39,6 +39,9 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      # Optional scoring service on this Compose network, e.g. http://ml:8100
+      REC_ML_URL: ${REC_ML_URL:-}
+      REC_ML_TOKEN: ${REC_ML_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy

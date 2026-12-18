@@ -73,6 +73,7 @@ from app.recs.explain import (
     is_salient_tag,
     shared_salient_features,
 )
+from app.recs.ml_client import MLAnswer, MLRanker
 from app.recs.quiz import (
     apply_quiz_length_gate,
     apply_quiz_soft_penalties,
@@ -180,6 +181,41 @@ def rank_norm(
     sorted_s = np.sort(scores_arr)
     ranks = np.searchsorted(sorted_s, scores_arr, side="left").astype(np.float64)
     return ranks / (n - 1)
+
+
+def blend_ml_scores(cos: np.ndarray, answer: MLAnswer | None) -> np.ndarray:
+    """(1 - w) * content cosine + w * external score; titles it didn't score keep their cosine."""
+    if answer is None:
+        return cos
+    scores, weight = answer
+    out = cos.astype(np.float64)
+    for i, s in enumerate(scores):
+        if s is not None:
+            out[i] = (1.0 - weight) * out[i] + weight * s
+    return out
+
+
+def apply_ml_rank(
+    final_scores: np.ndarray,
+    candidates: list[int],
+    user_items: list[dict[str, Any]],
+    index: VectorIndex,
+    ml_ranker: MLRanker,
+) -> np.ndarray:
+    """Let an external ranker reorder the top pool; it then sits above the rest.
+
+    The pool goes out in heuristic order (the ranker uses that order). Titles it
+    didn't score keep their heuristic score; with no answer nothing changes.
+    """
+    pool = np.argsort(-final_scores, kind="stable")[: settings.REC_ML_RANK_POOL]
+    scores = ml_ranker(user_items, [index.records[candidates[i]].id for i in pool])
+    if scores is None:
+        return final_scores
+    out = final_scores.astype(np.float64)
+    for i, s in zip(pool, scores, strict=True):
+        if s is not None:
+            out[i] = 2.0 + s  # heuristic final scores stay below ~1.1
+    return out
 
 
 def compute_final_score(
@@ -572,6 +608,7 @@ def recommend_similar(
     user_items: list[dict[str, Any]] | None = None,
     quiz_prior_vec: np.ndarray | None = None,
     index: VectorIndex | None = None,
+    ml_scorer: Callable[[list[int], list[int]], MLAnswer | None] | None = None,
 ) -> list[RecResult]:
     """Endpoint 4a / 4b: Recommends similar anime given a seed anime_id.
 
@@ -624,6 +661,12 @@ def recommend_similar(
 
     # 1. Cosine similarity to seed
     seed_cos = cand_matrix @ seed_vec
+    # Ranking may blend in external scores; shown similarity and reasons stay on content.
+    rank_cos = seed_cos
+    if ml_scorer is not None:
+        rank_cos = blend_ml_scores(
+            seed_cos, ml_scorer([anime_id], [index.records[i].id for i in candidates])
+        )
 
     # Check for taste signal
     taste_vec = None
@@ -647,14 +690,14 @@ def recommend_similar(
     if has_taste and taste_vec is not None:
         taste_cos = cand_matrix @ taste_vec
         blended_cos = (
-            settings.REC_ALPHA * seed_cos + (1.0 - settings.REC_ALPHA) * taste_cos
+            settings.REC_ALPHA * rank_cos + (1.0 - settings.REC_ALPHA) * taste_cos
         )
         sim_scores = _relevance_scores(blended_cos)
         taste_scores = _relevance_scores(taste_cos)
         final_scores = compute_final_score(sim_scores, cand_q_scores)
     else:
         # Fallback to pure similarity (logged-out or empty taste)
-        sim_scores = _relevance_scores(seed_cos)
+        sim_scores = _relevance_scores(rank_cos)
         final_scores = compute_final_score(sim_scores, cand_q_scores)
         taste_cos = seed_cos  # alias so raw_cosines below is always seed_cos
 
@@ -998,8 +1041,13 @@ def recommend_from_quiz(
     novelty_weights: dict[str, float] | None = None,
     novelty_weight: float = 0.0,
     novelty_reasons: bool = False,
+    ml_ranker: MLRanker | None = None,
+    user_items: list[dict[str, Any]] | None = None,
 ) -> list[RecResult]:
-    """Endpoint 4c: Recommends anime based on quiz answers with soft penalties."""
+    """Endpoint 4c: Recommends anime based on quiz answers with soft penalties.
+
+    With ml_ranker and user_items (/recs/new), an external ranker reorders the top pool.
+    """
     if index is None:
         index = get_index()
     if index.is_empty():
@@ -1068,6 +1116,10 @@ def recommend_from_quiz(
                 else 0.0
             )
         final_scores = final_scores + novelty_weight * novelty_scores
+    if ml_ranker is not None and user_items:
+        final_scores = apply_ml_rank(
+            final_scores, candidates, user_items, index, ml_ranker
+        )
 
     # Collapse franchises to one entry per franchise
     collapsed = _collapse_franchises(
@@ -1151,6 +1203,7 @@ def recommend_from_profile(
     include_mature: bool = False,
     quiz_prior_vec: np.ndarray | None = None,
     index: VectorIndex | None = None,
+    ml_ranker: MLRanker | None = None,
 ) -> list[RecResult]:
     """Endpoint 4d: Personalised recommendations from user profile (recs/me).
 
@@ -1238,6 +1291,10 @@ def recommend_from_profile(
     taste_cos = cand_matrix @ taste_vec
     taste_scores = _relevance_scores(taste_cos)
     final_scores = compute_final_score(taste_scores, cand_q_scores)
+    if ml_ranker is not None:
+        final_scores = apply_ml_rank(
+            final_scores, candidates, user_items, index, ml_ranker
+        )
 
     # Collapse franchises to one entry per franchise
     collapsed = _collapse_franchises(

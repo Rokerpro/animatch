@@ -48,7 +48,7 @@ Key environment variables:
 - `JWT_SECRET_KEY`: Secret key for signing session JWT cookies.
 - `CORS_ORIGINS`: Allowed origins (defaults to `["http://localhost:5173"]`).
 - `GEMINI_API_KEY`: Google Gemini API key (for LLM discovery layer).
-- `NL_MAX_CHARS`, `NL_TIMEOUT_SECONDS`, `NL_DAILY_LIMIT`: natural-language request size, provider timeout, and per-user daily quota.
+- `NL_MAX_CHARS`, `NL_TIMEOUT_SECONDS`, `NL_WEEKLY_LIMIT`: natural-language request size, provider timeout, and per-user weekly quota.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Optional Google OAuth credentials.
 - `MAL_CLIENT_ID`: Optional MyAnimeList API client ID for importing a public list by username.
 
@@ -74,7 +74,7 @@ Email and password authentication works out of the box without Google credential
 
 Get a Gemini API key from Google AI Studio and set `GEMINI_API_KEY` in
 `backend/.env`. The natural-language box stays hidden when the key is empty.
-The default per-user limit is 20 requests per UTC day; `NL_DAILY_LIMIT` can
+The default per-user limit is 3 requests per rolling 7 UTC days; `NL_WEEKLY_LIMIT` can
 change that value.
 
 ### Enable MyAnimeList username import
@@ -157,6 +157,37 @@ docker compose up --build
 
 - Backend API: `http://localhost:8000/api/health`
 - Frontend UI: `http://localhost:3000`
+
+### Recommendation event log
+
+Signed-in users' recommendation impressions, detail views, list changes and
+"not interested" marks are stored in `rec_events` as training data for future
+models. Signed-out requests are not logged. Set `REC_EVENTS_ENABLED=false` to
+stop logging.
+
+```bash
+# Run daily: deletes events older than REC_EVENTS_RETENTION_DAYS (default 365)
+cd backend && .venv/bin/python -m app.cli purge-rec-events
+# Training snapshot as JSON Lines, with pseudonymous user ids
+cd backend && .venv/bin/python -m app.cli export-rec-events --out events.jsonl
+# Full snapshot for model training: catalog, lists, events and manifest.json.
+# Mature titles are left out of every file.
+cd backend && .venv/bin/python -m app.cli export-training-snapshot --out training-snapshot
+```
+
+Set `REC_EXPORT_SALT` to a long random value so pseudonymous ids in exports
+stay the same when `JWT_SECRET_KEY` is rotated. Snapshots and model files are
+gitignored and excluded from Docker images. Model training is not part of this
+repository.
+
+Similar titles and "for you" can optionally be re-ranked by an external scoring
+service. Set `REC_ML_URL` (and `REC_ML_TOKEN` if the service needs one). The app sends the
+candidates it already picked (for "for you", its top `REC_ML_RANK_POOL`, default
+300, with the user's list) and mixes the returned scores into its own, so the
+service can never add a title the app would hide. On any error or after
+`REC_ML_TIMEOUT_SECONDS` (default 0.3) the built-in ranking is used, and the
+service is skipped for `REC_ML_COOLDOWN_SECONDS` (default 30). Impressions ranked
+with the service carry its model version in `engine_version`.
 
 ---
 

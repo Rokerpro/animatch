@@ -48,6 +48,7 @@ from app.schemas.user import (
 from app.services.email import send_email_safely
 from app.services.email_tokens import consume_token, issue_token
 from app.services.oauth import GoogleOAuthService, is_google_oauth_configured
+from app.services.rec_events import user_events
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -494,6 +495,7 @@ async def export_me(
         "taste_profile": current_user.taste_profile,
         "list": entries,
         "not_interested_anime_ids": list(hidden.scalars().all()),
+        "recommendation_events": await user_events(db, current_user.id),
     }
     return JSONResponse(
         data,
