@@ -22,7 +22,7 @@ into existing quiz answers and up to five catalog title seeds. Only validated
 inputs reach the existing recommendation engine; Gemini does not rank or choose
 recommendations. Usage is counted per user and UTC day in
 `natural_language_usage`, with the limit configurable through
-`NL_DAILY_LIMIT`. Provider failures return a generic service error without
+`NL_WEEKLY_LIMIT` (summed over a rolling 7 days). Provider failures return a generic service error without
 provider response details.
 
 Follow-ups are stateless: the response includes a `state` (validated quiz answers

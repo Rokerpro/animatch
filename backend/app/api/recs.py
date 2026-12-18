@@ -10,14 +10,14 @@ Endpoints:
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
 
 import numpy as np
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -89,8 +89,16 @@ def _error_response(status_code: int, detail: str, code: str) -> JSONResponse:
 
 
 async def _take_natural_language_quota(db: AsyncSession, user_id: int) -> bool:
-    """Increment a user's UTC-day quota; return False once it is exhausted."""
+    """Count a request against the rolling 7-UTC-day quota; False once exhausted."""
     today = datetime.now(UTC).date()
+    used = await db.scalar(
+        select(func.coalesce(func.sum(NaturalLanguageUsage.request_count), 0)).where(
+            NaturalLanguageUsage.user_id == user_id,
+            NaturalLanguageUsage.usage_date > today - timedelta(days=7),
+        )
+    )
+    if used >= settings.NL_WEEKLY_LIMIT:
+        return False
     row = await db.scalar(
         select(NaturalLanguageUsage).where(
             NaturalLanguageUsage.user_id == user_id,
@@ -98,8 +106,6 @@ async def _take_natural_language_quota(db: AsyncSession, user_id: int) -> bool:
         )
     )
     if row is not None:
-        if row.request_count >= settings.NL_DAILY_LIMIT:
-            return False
         row.request_count += 1
     else:
         row = NaturalLanguageUsage(user_id=user_id, usage_date=today, request_count=1)
@@ -148,8 +154,8 @@ async def post_recommendation_request(
     if not await _take_natural_language_quota(db, current_user.id):
         return _error_response(
             429,
-            "Daily natural-language request limit reached. Try again tomorrow.",
-            "natural_language_daily_limit",
+            "Weekly natural-language request limit reached. Try again later this week.",
+            "natural_language_weekly_limit",
         )
     try:
         translated = await translate_request(

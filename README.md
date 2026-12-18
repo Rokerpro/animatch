@@ -48,7 +48,7 @@ Key environment variables:
 - `JWT_SECRET_KEY`: Secret key for signing session JWT cookies.
 - `CORS_ORIGINS`: Allowed origins (defaults to `["http://localhost:5173"]`).
 - `GEMINI_API_KEY`: Google Gemini API key (for LLM discovery layer).
-- `NL_MAX_CHARS`, `NL_TIMEOUT_SECONDS`, `NL_DAILY_LIMIT`: natural-language request size, provider timeout, and per-user daily quota.
+- `NL_MAX_CHARS`, `NL_TIMEOUT_SECONDS`, `NL_WEEKLY_LIMIT`: natural-language request size, provider timeout, and per-user weekly quota.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Optional Google OAuth credentials.
 - `MAL_CLIENT_ID`: Optional MyAnimeList API client ID for importing a public list by username.
 
@@ -74,7 +74,7 @@ Email and password authentication works out of the box without Google credential
 
 Get a Gemini API key from Google AI Studio and set `GEMINI_API_KEY` in
 `backend/.env`. The natural-language box stays hidden when the key is empty.
-The default per-user limit is 20 requests per UTC day; `NL_DAILY_LIMIT` can
+The default per-user limit is 3 requests per rolling 7 UTC days; `NL_WEEKLY_LIMIT` can
 change that value.
 
 ### Enable MyAnimeList username import

@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     NL_MAX_CHARS: int = 300
     NL_TIMEOUT_SECONDS: float = 10.0
-    NL_DAILY_LIMIT: int = 20
+    NL_WEEKLY_LIMIT: int = 3
 
     # MyAnimeList API client ID for importing a public list by username.
     MAL_CLIENT_ID: str = ""
