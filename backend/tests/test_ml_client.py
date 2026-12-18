@@ -147,3 +147,88 @@ async def test_similar_falls_back_when_service_fails(
     monkeypatch.setattr(settings, "REC_ML_URL", "http://ml.test/")
     set_handler(lambda r: httpx.Response(500))
     assert (await client.get("/api/recs/similar/16498?n=5")).json() == plain
+
+
+def test_apply_ml_rank_puts_ranked_pool_on_top():
+    from types import SimpleNamespace
+
+    from app.recs.engine import apply_ml_rank
+
+    index = SimpleNamespace(records=[SimpleNamespace(id=i * 10) for i in range(4)])
+    final = np.array([0.9, 0.8, 0.7, 0.1])
+    seen = {}
+
+    def ranker(items, ids):
+        seen["ids"] = ids
+        return [None, -0.2, 0.9, 0.0][: len(ids)]
+
+    out = apply_ml_rank(final, [0, 1, 2, 3], [], index, ranker)
+    assert seen["ids"] == [0, 10, 20, 30]  # sent in heuristic order
+    assert np.argsort(-out).tolist()[:3] == [2, 3, 1] and out[0] == 0.9
+    assert apply_ml_rank(final, [0, 1, 2, 3], [], index, lambda i, c: None) is final
+
+
+def test_rank_sends_list_and_survives_a_missing_endpoint(service):
+    set_handler, calls = service
+    set_handler(answer([0.4, None]))
+    scorer = MLScorer()
+    items = [{"anime_id": 5, "status": "completed", "rating": 9}]
+    assert scorer.rank(items, [1, 2]) == [0.4, None]
+    assert json.loads(calls[0].content) == {
+        "items": [{"id": 5, "status": "completed", "rating": 9}],
+        "candidates": [1, 2],
+    }
+    assert str(calls[0].url) == "http://ml.test/rank"
+
+    # A service without a ranker: /rank fails and cools down, /score keeps working.
+    set_handler(
+        lambda r: (
+            httpx.Response(404, json={}) if r.url.path == "/rank" else answer([0.5])(r)
+        )
+    )
+    assert scorer.rank(items, [1]) is None
+    assert scorer([1], [2]) == ([0.5], 0.25)
+    assert [c.url.path for c in calls[1:]] == ["/rank", "/score"]
+    assert scorer.rank(items, [1]) is None and len(calls) == 3  # cooled down
+
+
+@pytest.mark.asyncio
+async def test_for_you_uses_ranker_and_logs_version(
+    client, indexed, register_user, db_session, service
+):
+    set_handler, _ = service
+    headers = {"X-CSRF-Token": await register_user("ml-foryou@example.com")}
+    for anime_id, rating in {154587: 10, 16498: 9, 5114: 8}.items():
+        await client.put(
+            f"/api/list/{anime_id}",
+            json={"status": "completed", "rating": rating},
+            headers=headers,
+        )
+    set_handler(lambda r: httpx.Response(503))
+    plain = [r["id"] for r in (await client.get("/api/recs/me?n=5")).json()]
+    assert len(plain) >= 2
+
+    favourite = plain[-1]
+
+    def boost(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert {it["id"] for it in body["items"]} >= {154587, 16498, 5114}
+        scores = [1.0 if c == favourite else 0.0 for c in body["candidates"]]
+        return answer(scores, version="ranker123")(request)
+
+    ml_client.reset_ml_state()
+    set_handler(boost)
+    ranked = [r["id"] for r in (await client.get("/api/recs/me?n=5")).json()]
+    assert ranked[0] == favourite
+
+    db_session.expire_all()
+    rows = (
+        (await db_session.execute(select(RecEvent).order_by(RecEvent.id)))
+        .scalars()
+        .all()
+    )
+    versions = [e.engine_version for e in rows if e.surface == "for_you"]
+    assert versions[: len(plain)] == [settings.REC_ENGINE_VERSION] * len(plain)
+    assert set(versions[len(plain) :]) == {
+        f"{settings.REC_ENGINE_VERSION}+ml-ranker123"
+    }

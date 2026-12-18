@@ -127,6 +127,8 @@ class Settings(BaseSettings):
     REC_ML_TOKEN: str = ""
     REC_ML_TIMEOUT_SECONDS: float = 0.3
     REC_ML_COOLDOWN_SECONDS: float = 30.0
+    # How many of its top "for you" candidates the engine asks the service to rank.
+    REC_ML_RANK_POOL: int = 300
 
     # Recommendation Engine
     REC_GENRE_DIM_WEIGHT: float = 3.0

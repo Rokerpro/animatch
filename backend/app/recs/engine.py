@@ -73,7 +73,7 @@ from app.recs.explain import (
     is_salient_tag,
     shared_salient_features,
 )
-from app.recs.ml_client import MLAnswer
+from app.recs.ml_client import MLAnswer, MLRanker
 from app.recs.quiz import (
     apply_quiz_length_gate,
     apply_quiz_soft_penalties,
@@ -192,6 +192,29 @@ def blend_ml_scores(cos: np.ndarray, answer: MLAnswer | None) -> np.ndarray:
     for i, s in enumerate(scores):
         if s is not None:
             out[i] = (1.0 - weight) * out[i] + weight * s
+    return out
+
+
+def apply_ml_rank(
+    final_scores: np.ndarray,
+    candidates: list[int],
+    user_items: list[dict[str, Any]],
+    index: VectorIndex,
+    ml_ranker: MLRanker,
+) -> np.ndarray:
+    """Let an external ranker reorder the top pool; it then sits above the rest.
+
+    The pool goes out in heuristic order (the ranker uses that order). Titles it
+    didn't score keep their heuristic score; with no answer nothing changes.
+    """
+    pool = np.argsort(-final_scores, kind="stable")[: settings.REC_ML_RANK_POOL]
+    scores = ml_ranker(user_items, [index.records[candidates[i]].id for i in pool])
+    if scores is None:
+        return final_scores
+    out = final_scores.astype(np.float64)
+    for i, s in zip(pool, scores, strict=True):
+        if s is not None:
+            out[i] = 2.0 + s  # heuristic final scores stay below ~1.1
     return out
 
 
@@ -1171,6 +1194,7 @@ def recommend_from_profile(
     include_mature: bool = False,
     quiz_prior_vec: np.ndarray | None = None,
     index: VectorIndex | None = None,
+    ml_ranker: MLRanker | None = None,
 ) -> list[RecResult]:
     """Endpoint 4d: Personalised recommendations from user profile (recs/me).
 
@@ -1258,6 +1282,10 @@ def recommend_from_profile(
     taste_cos = cand_matrix @ taste_vec
     taste_scores = _relevance_scores(taste_cos)
     final_scores = compute_final_score(taste_scores, cand_q_scores)
+    if ml_ranker is not None:
+        final_scores = apply_ml_rank(
+            final_scores, candidates, user_items, index, ml_ranker
+        )
 
     # Collapse franchises to one entry per franchise
     collapsed = _collapse_franchises(

@@ -607,15 +607,26 @@ async def get_my_recommendations(
     # - Quiz prior blending
     # - Excluding list entries
     # - Salient feature gate
-    results = recommend_from_profile(
+    scorer = get_ml_scorer()
+    run = partial(
+        recommend_from_profile,
         user_items=user_items,
         n=n,
         include_mature=effective_mature,
         quiz_prior_vec=quiz_prior,
         index=index,
+        ml_ranker=scorer.rank if scorer else None,
     )
+    # The ranker makes a blocking HTTP call, so keep it off the event loop.
+    results = await run_in_threadpool(run) if scorer else run()
     await record_events(
-        db, impression_rows(current_user.id, "for_you", (r.id for r in results))
+        db,
+        impression_rows(
+            current_user.id,
+            "for_you",
+            (r.id for r in results),
+            engine_version=scorer.engine_version() if scorer else None,
+        ),
     )
     return results
 
