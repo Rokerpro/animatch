@@ -7,8 +7,7 @@ services:
     region: ohio
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
-    # Free plans have no pre-deploy hook, so migrate on every boot (idempotent).
-    dockerCommand: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    dockerCommand: sh start.sh
     healthCheckPath: /api/health/live
     envVars:
       - { key: ENVIRONMENT, value: production }
