@@ -6,11 +6,18 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import settings
 
-# Engine configured for SQLite development & PostgreSQL compatibility
-engine_args = {}
-if "sqlite" in settings.DATABASE_URL:
-    # SQLite-specific connection parameters for async concurrency
-    engine_args["connect_args"] = {"check_same_thread": False}
+
+def engine_args_for(url: str) -> dict:
+    """Driver options for SQLite development and PostgreSQL production."""
+    if "sqlite" in url:
+        # SQLite-specific connection parameters for async concurrency
+        return {"connect_args": {"check_same_thread": False}}
+    # Serverless Postgres (Neon) suspends idle computes and drops their connections:
+    # test each pooled connection before use and retire old ones.
+    return {"pool_pre_ping": True, "pool_recycle": 300}
+
+
+engine_args = engine_args_for(settings.DATABASE_URL)
 
 engine = create_async_engine(
     settings.DATABASE_URL,
