@@ -6,15 +6,3 @@ __pycache__
 *.db
 .env
 tests
-# Training data and model files never go into an image
-animatch-ml
-training-snapshot*
-ml-artifacts
-**/*.jsonl
-**/*.npy
-**/*.npz
-**/*.pt
-**/*.pkl
-**/*.joblib
-**/*.onnx
-**/*.safetensors

@@ -146,24 +146,6 @@ make lint     # ruff, black, eslint, prettier
 make format   # autoformat everything
 ```
 
-## Recommendation event log
-
-Signed-in users' recommendation impressions, detail views, list changes and "not interested" marks are stored in `rec_events` as training data for future models. Signed-out requests are not logged. Set `REC_EVENTS_ENABLED=false` to stop logging.
-
-```bash
-# Run daily: deletes events older than REC_EVENTS_RETENTION_DAYS (default 365)
-cd backend && .venv/bin/python -m app.cli purge-rec-events
-# Training snapshot as JSON Lines, with pseudonymous user ids
-cd backend && .venv/bin/python -m app.cli export-rec-events --out events.jsonl
-# Full snapshot for model training: catalog, lists, events and manifest.json.
-# Mature titles are left out of every file.
-cd backend && .venv/bin/python -m app.cli export-training-snapshot --out training-snapshot
-```
-
-Set `REC_EXPORT_SALT` to a long random value so pseudonymous ids in exports stay the same when `JWT_SECRET_KEY` is rotated. Snapshots and model files are gitignored and excluded from Docker images. Model training is not part of this repository.
-
-Similar titles and "for you" can optionally be re-ranked by an external scoring service. Set `REC_ML_URL` (and `REC_ML_TOKEN` if the service needs one). The app sends the candidates it already picked (for "for you", its top `REC_ML_RANK_POOL`, default 300, with the user's list) and mixes the returned scores into its own, so the service can never add a title the app would hide. On any error or after `REC_ML_TIMEOUT_SECONDS` (default 0.3) the built-in ranking is used, and the service is skipped for `REC_ML_COOLDOWN_SECONDS` (default 30). Impressions ranked with the service carry its model version in `engine_version`.
-
 ## Repository layout
 
 ```text
