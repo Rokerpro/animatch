@@ -144,22 +144,6 @@
   isolation: isolate;
 }
 
-/* Soft glow behind the covers. */
-.auth-aside::before {
-  position: absolute;
-  z-index: -1;
-  top: -80px;
-  right: -80px;
-  left: -80px;
-  height: 420px;
-  background: radial-gradient(
-    ellipse at 50% 40%,
-    rgba(255, 255, 255, 0.07),
-    transparent 70%
-  );
-  content: "";
-}
-
 .auth-aside-copy h2 {
   margin: 0;
   font-family: var(--font-display);
