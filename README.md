@@ -1,169 +1,156 @@
-# animatch
-An ai driven anime recommender website.
+# AniMatch
 
-AniMatch is a hybrid anime recommendation platform featuring a sleek, minimal dark UI, mood/genre quiz, taste profiling from user ratings and MyAnimeList (MAL) imports, and a Google Gemini LLM layer translating natural-language queries into structured recommendations with transparent "Why this was recommended" explanations.
+Name one anime you love and AniMatch finds shows with the same feel, then tells you why each one fits.
 
----
+![AniMatch landing page](docs/screenshots/home.png)
 
-## 🛠 Tech Stack
+## The idea
 
-- **Backend**: Python 3.11+, FastAPI, SQLAlchemy 2.x (async), Alembic, Pydantic v2, SQLite (dev) / PostgreSQL (prod).
-- **Frontend**: React 18, TypeScript (strict), Vite, Tailwind CSS (WCAG AA compliant design tokens), React Router v6, TanStack Query v5.
-- **Testing**: pytest + pytest-asyncio + httpx (backend); Vitest + React Testing Library (frontend).
-- **Tooling**: ruff + black (Python); eslint + prettier (TypeScript/CSS); unified `Makefile`.
-- **Infrastructure**: Containerized with multi-stage Dockerfiles and `docker-compose.yml`.
+> **TODO (write this yourself, 3 to 5 sentences):** why you wanted this. What bugged you about existing anime recommenders, and what you wanted instead.
 
----
+What it does today:
 
-## 📋 Prerequisites
+- **Similar titles.** Pick an anime you liked and get ranked matches, each with a "why this was recommended" line built from shared genres, tags and themes.
+- **Mood quiz.** A short quiz for when you can't think of a title.
+- **Taste profile.** Rate titles 1-10 or import your MyAnimeList list (username or XML export) and get a personal "For you" page.
+- **Natural-language box.** Type something like "cozy but short" and a Gemini model turns it into filters. Limited to a few requests per user per week.
+- **Mature content stays hidden by default.** The server filters it out. The UI toggle only asks the server to stop doing that.
 
-- **Python**: 3.11 or newer
-- **Node.js**: v20 or newer (`npm` 10+)
-- **Make**: Standard GNU make
+![Anime detail page](docs/screenshots/detail.png)
 
----
+![Browse page](docs/screenshots/browse.png)
 
-## 🚀 Quickstart
+![Quiz page](docs/screenshots/quiz.png)
 
-### 1. Installation
+## Problems and struggles
 
-Install all backend and frontend dependencies in a single step:
+> **TODO (write this yourself):** the parts that actually hurt. The list below is only a memory aid taken from the commit history, so replace it with what you remember and how you felt about it.
+>
+> - AniList's rate limit (about 90 requests a minute) and having to cache the whole catalog locally
+> - Matching MAL ids to AniList titles during import
+> - Keeping adult titles out of every code path, not just search
+> - Making the recommendations feel good, not only technically correct (see `docs/recs-tuning.md` and `docs/scratch/quiz-eval*.md`)
+> - Deploying on free tiers: no pre-deploy hook on Render, and a suspended Postgres that dropped pooled connections
+> - The redesign
+
+## Tech stack
+
+| Layer | What I used |
+|---|---|
+| Backend | Python 3.11, FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic v2 |
+| Database | SQLite locally, PostgreSQL in production |
+| Frontend | React 18, TypeScript (strict), Vite, Tailwind CSS, React Router, TanStack Query |
+| Data | AniList GraphQL API (catalog), Jikan and the MAL API (list import) |
+| AI | Google Gemini through the `google-genai` SDK, behind a small `LLMProvider` interface |
+| Auth | Argon2 password hashing, JWT in an httpOnly cookie, CSRF double-submit, optional Google OAuth |
+| Tests | pytest and httpx (backend), Vitest and React Testing Library (frontend) |
+| Tooling | ruff, black, eslint, prettier, a Makefile |
+| Deploy | Docker, Render (API), Cloudflare Pages (frontend) |
+
+More detail on the design is in `docs/architecture.md` and `docs/design.md`.
+
+## AI disclosure
+
+> **TODO (confirm and put in your own words):** this is what I can state as fact, but you know the full extent.
+
+This project was built with Claude Code (Anthropic's coding assistant), which wrote or helped write a large share of the code, tests and docs. The project instructions it worked from are in `CLAUDE.md` and `AGENTS.md`. The Gemini model is also an AI feature of the product itself, used only for the natural-language box.
+
+## Setup
+
+You need Python 3.11+, Node.js 20+ and `make`.
 
 ```bash
+git clone https://github.com/Rokerpro/animatch.git
+cd animatch
+
+# 1. Install backend (creates backend/.venv) and frontend dependencies
 make install
+
+# 2. Create the backend config. The backend reads backend/.env
+cp .env.example backend/.env
 ```
 
-This creates a Python virtual environment in `backend/.venv` and installs all npm packages in `frontend/node_modules`.
-
-### 2. Environment Configuration
-
-Copy the example environment configuration:
+Open `backend/.env` and change `JWT_SECRET_KEY` to a long random string. Everything else works with the defaults. `GEMINI_API_KEY` is optional: without it the natural-language box is hidden.
 
 ```bash
-cp .env.example .env
+# 3. Create the database tables
+cd backend && .venv/bin/alembic upgrade head
+
+# 4. Fill the catalog from AniList (about 1000 titles, takes a few minutes
+#    because of AniList's rate limit)
+.venv/bin/python -m app.cli sync-catalog --limit 1000
+cd ..
+
+# 5. Start the API and the frontend together
+make dev
 ```
 
-Key environment variables:
-- `DATABASE_URL`: SQLite async connection for development (`sqlite+aiosqlite:///./animatch.db`).
-- `JWT_SECRET_KEY`: Secret key for signing session JWT cookies.
-- `CORS_ORIGINS`: Allowed origins (defaults to `["http://localhost:5173"]`).
-- `GEMINI_API_KEY`: Google Gemini API key (for LLM discovery layer).
-- `NL_MAX_CHARS`, `NL_TIMEOUT_SECONDS`, `NL_WEEKLY_LIMIT`: natural-language request size, provider timeout, and per-user weekly quota.
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Optional Google OAuth credentials.
-- `MAL_CLIENT_ID`: Optional MyAnimeList API client ID for importing a public list by username.
+Open http://localhost:5173. The API runs on http://localhost:8000 (health check at `/api/health`). If port 5173 is taken, Vite picks the next free one and prints it.
 
-### Google OAuth Setup (Optional)
-Email and password authentication works out of the box without Google credentials. To enable Google Sign-In:
-1. Navigate to the [Google Cloud Console Credentials Page](https://console.cloud.google.com/apis/credentials).
-2. Create an **OAuth 2.0 Client ID** with Application type **Web application**.
-3. Under **Authorized redirect URIs**, add:
-   - `http://localhost:8000/api/auth/google/callback` (for local development)
-   - `https://your-production-domain.com/api/auth/google/callback` (for production)
-4. Copy the generated Client ID and Client Secret into your `.env` file:
+Run the tests and linters with `make test` and `make lint`.
+
+### Optional features
+
+- **Natural-language box:** put a key from Google AI Studio in `GEMINI_API_KEY`. The default limit is 3 requests per user per 7 days, set by `NL_WEEKLY_LIMIT`.
+- **MAL username import:** register an app at https://myanimelist.net/apiconfig and put its Client ID in `MAL_CLIENT_ID`. Without it, users can still upload a MAL XML export.
+- **Google sign-in:** see the next section.
+
+### Google OAuth (optional)
+
+Email and password sign-in works without Google credentials. To enable Google sign-in:
+
+1. Open the [Google Cloud Console credentials page](https://console.cloud.google.com/apis/credentials).
+2. Create an **OAuth 2.0 Client ID** of type **Web application**.
+3. Under **Authorized redirect URIs**, add `http://localhost:8000/api/auth/google/callback` (and your production URL if you deploy).
+4. Put the client id and secret in `backend/.env`:
    ```env
    GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
    GOOGLE_CLIENT_SECRET=your-google-client-secret
    GOOGLE_REDIRECT_URI=http://localhost:8000/api/auth/google/callback
    FRONTEND_URL=http://localhost:5173
    ```
-5. If Google credentials are not set, endpoints return a clean 400 "not configured" response and automated tests mock the provider.
 
----
-
-### Enable the natural-language box
-
-Get a Gemini API key from Google AI Studio and set `GEMINI_API_KEY` in
-`backend/.env`. The natural-language box stays hidden when the key is empty.
-The default per-user limit is 3 requests per rolling 7 UTC days; `NL_WEEKLY_LIMIT` can
-change that value.
-
-### Enable MyAnimeList username import
-
-Register an app at https://myanimelist.net/apiconfig and set its Client ID as
-`MAL_CLIENT_ID` in `backend/.env`. Users can then import a public MAL list by
-username instead of uploading an export file. Only the Client ID is needed
-because public lists do not require OAuth. The username field stays hidden
-when the ID is empty.
-
-## 🔐 Accounts and Authentication (Phase 3)
-
-The API provides secure session-based authentication:
-- **Password Security**: Argon2 hashing (`argon2-cffi`), minimum 10 characters, rejection of common weak passwords, and constant-time dummy verification for non-existent users to defend against timing attacks.
-- **Session Management**: Signed HS256 JWT stored in an `httpOnly`, `SameSite=Lax`, and `Secure` (in production) cookie (`access_token`).
-- **CSRF Defense**: Double-submit cookie pattern (`csrf_token` cookie + `X-CSRF-Token` header) enforced on all state-changing endpoints (`POST`, `PATCH`, `DELETE`).
-- **Rate Limiting**: Sliding-window rate limiter on login and registration tracking failed attempts per IP and per email with lockout and `Retry-After` backoff.
-- **Account Linking**: Safe Google OAuth account linking requiring `email_verified == True` from Google.
-
-### Auth Endpoints
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/auth/register` | Register with email + password (sets session & CSRF cookies) |
-| `POST` | `/api/auth/login` | Login with email + password |
-| `POST` | `/api/auth/logout` | Logout and clear session cookies (requires CSRF) |
-| `GET` | `/api/auth/csrf` | Obtain / refresh CSRF token |
-| `GET` | `/api/auth/me` | Fetch authenticated user profile |
-| `PATCH` | `/api/auth/me` | Update `display_name` and `show_mature` preferences (requires CSRF) |
-| `DELETE` | `/api/auth/me` | Delete account and all associated data (requires CSRF) |
-| `GET` | `/api/auth/google/login` | Redirect to Google OAuth authorization |
-| `GET` | `/api/auth/google/callback` | OAuth callback, safe verified linking & session issuance |
-
----
-
-
-### 3. Development Server
-
-Start both the FastAPI backend (`http://localhost:8000`) and the Vite frontend dev server (`http://localhost:5173`) concurrently:
-
-```bash
-make dev
-```
-
-Alternatively, run each service individually:
-
-```bash
-# Backend only
-make dev-backend
-
-# Frontend only
-make dev-frontend
-```
-
----
-
-## 🧪 Testing and Quality Control
-
-Run automated test suites and linters across the entire stack:
-
-```bash
-# Run all backend and frontend tests (pytest + vitest)
-make test
-
-# Run all linters (ruff, black, eslint, prettier)
-make lint
-
-# Autoformat codebases across backend and frontend
-make format
-```
-
----
-
-## 🐳 Docker Deployment
-
-To build and run the containerized stack:
+### Docker
 
 ```bash
 docker compose up --build
 ```
 
-- Backend API: `http://localhost:8000/api/health`
-- Frontend UI: `http://localhost:3000`
+API on http://localhost:8000/api/health, frontend on http://localhost:3000.
 
-### Recommendation event log
+---
 
-Signed-in users' recommendation impressions, detail views, list changes and
-"not interested" marks are stored in `rec_events` as training data for future
-models. Signed-out requests are not logged. Set `REC_EVENTS_ENABLED=false` to
-stop logging.
+## Accounts and authentication
+
+- **Passwords:** Argon2 hashing, minimum 10 characters, common weak passwords rejected, and a dummy hash check for unknown emails so response time does not reveal which accounts exist.
+- **Sessions:** a signed HS256 JWT in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production).
+- **CSRF:** double-submit cookie (`csrf_token` cookie plus `X-CSRF-Token` header) on every `POST`, `PATCH` and `DELETE`.
+- **Rate limiting:** sliding window on login and registration, per IP and per email, with lockout and `Retry-After`.
+- **Google linking:** only when Google reports `email_verified == True`.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Register with email and password |
+| `POST` | `/api/auth/login` | Log in |
+| `POST` | `/api/auth/logout` | Log out and clear cookies |
+| `GET` | `/api/auth/csrf` | Get or refresh a CSRF token |
+| `GET` | `/api/auth/me` | Current user |
+| `PATCH` | `/api/auth/me` | Update `display_name` and `show_mature` |
+| `DELETE` | `/api/auth/me` | Delete the account and all its data |
+| `GET` | `/api/auth/google/login` | Start Google OAuth |
+| `GET` | `/api/auth/google/callback` | OAuth callback |
+
+## Testing and code quality
+
+```bash
+make test     # pytest + vitest
+make lint     # ruff, black, eslint, prettier
+make format   # autoformat everything
+```
+
+## Recommendation event log
+
+Signed-in users' recommendation impressions, detail views, list changes and "not interested" marks are stored in `rec_events` as training data for future models. Signed-out requests are not logged. Set `REC_EVENTS_ENABLED=false` to stop logging.
 
 ```bash
 # Run daily: deletes events older than REC_EVENTS_RETENTION_DAYS (default 365)
@@ -175,53 +162,15 @@ cd backend && .venv/bin/python -m app.cli export-rec-events --out events.jsonl
 cd backend && .venv/bin/python -m app.cli export-training-snapshot --out training-snapshot
 ```
 
-Set `REC_EXPORT_SALT` to a long random value so pseudonymous ids in exports
-stay the same when `JWT_SECRET_KEY` is rotated. Snapshots and model files are
-gitignored and excluded from Docker images. Model training is not part of this
-repository.
+Set `REC_EXPORT_SALT` to a long random value so pseudonymous ids in exports stay the same when `JWT_SECRET_KEY` is rotated. Snapshots and model files are gitignored and excluded from Docker images. Model training is not part of this repository.
 
-Similar titles and "for you" can optionally be re-ranked by an external scoring
-service. Set `REC_ML_URL` (and `REC_ML_TOKEN` if the service needs one). The app sends the
-candidates it already picked (for "for you", its top `REC_ML_RANK_POOL`, default
-300, with the user's list) and mixes the returned scores into its own, so the
-service can never add a title the app would hide. On any error or after
-`REC_ML_TIMEOUT_SECONDS` (default 0.3) the built-in ranking is used, and the
-service is skipped for `REC_ML_COOLDOWN_SECONDS` (default 30). Impressions ranked
-with the service carry its model version in `engine_version`.
+Similar titles and "for you" can optionally be re-ranked by an external scoring service. Set `REC_ML_URL` (and `REC_ML_TOKEN` if the service needs one). The app sends the candidates it already picked (for "for you", its top `REC_ML_RANK_POOL`, default 300, with the user's list) and mixes the returned scores into its own, so the service can never add a title the app would hide. On any error or after `REC_ML_TIMEOUT_SECONDS` (default 0.3) the built-in ranking is used, and the service is skipped for `REC_ML_COOLDOWN_SECONDS` (default 30). Impressions ranked with the service carry its model version in `engine_version`.
 
----
-
-## 📁 Repository Structure
+## Repository layout
 
 ```text
-├── backend/
-│   ├── alembic/              # Alembic migration environment
-│   ├── app/
-│   │   ├── api/              # API routers and endpoints (/api/health)
-│   │   ├── core/             # Pydantic settings and structured logging
-│   │   ├── db/               # SQLAlchemy 2.x async engine and sessionmaker
-│   │   └── main.py           # FastAPI app factory
-│   ├── tests/                # pytest test suite
-│   ├── Dockerfile
-│   ├── pyproject.toml
-│   └── requirements.txt
-├── frontend/
-│   ├── public/               # Static assets & favicon
-│   ├── src/
-│   │   ├── api/              # API fetchers (TanStack Query)
-│   │   ├── components/       # UI components (Navbar, shell)
-│   │   ├── pages/            # View pages (HomePage)
-│   │   ├── App.tsx
-│   │   ├── index.css         # Tailwind directives & design tokens
-│   │   └── main.tsx
-│   ├── tests/                # Vitest & React Testing Library tests
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── tailwind.config.js    # Design tokens & color system
-│   └── vite.config.ts        # Vite dev proxy and alias config
-├── docs/                     # Architecture & decision records
-├── docker-compose.yml        # Multi-container orchestration
-├── Makefile                  # Project automation control
-├── PROJECT_BRIEF.md          # Full project brief & specification
-└── README.md
+backend/    FastAPI app (app/api, app/core, app/models, app/recs, app/services), Alembic migrations, tests
+frontend/   React app (src/api, src/components, src/pages), Vitest tests
+docs/       Architecture notes, tuning notes, screenshots
+Makefile    install, dev, test, lint, format, build
 ```
