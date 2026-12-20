@@ -6,7 +6,9 @@ Name one anime you love and AniMatch finds shows with the same feel, then tells 
 
 ## The idea
 
-> **TODO (write this yourself, 3 to 5 sentences):** why you wanted this. What bugged you about existing anime recommenders, and what you wanted instead.
+Most recommenders hand you a list and no reason. AniMatch starts from one title you already love, ranks the rest of the catalog by how much it shares with it (genres, tags, themes), and shows the reason next to every result, so you can judge a suggestion yourself instead of trusting it.
+
+The same engine also works from a short quiz, from your own ratings, or from your MyAnimeList history. An AI layer only turns free text such as "cozy but short" into filters. The ranking itself is plain, inspectable code.
 
 What it does today:
 
@@ -24,15 +26,13 @@ What it does today:
 
 ## Problems and struggles
 
-> **TODO (write this yourself):** the parts that actually hurt. The list below is only a memory aid taken from the commit history, so replace it with what you remember and how you felt about it.
->
-> - AniList's rate limit (about 90 requests a minute) and having to cache the whole catalog locally
-> - Matching MAL ids to AniList titles during import
-> - Keeping adult titles out of every code path, not just search
-> - Making the recommendations feel good, not only technically correct (see `docs/recs-tuning.md` and `docs/scratch/quiz-eval*.md`)
-> - Deploying on free tiers: no pre-deploy hook on Render, and a suspended Postgres that dropped pooled connections
-> - The redesign
-
+- **AniList's rate limit.** AniList allows about 90 requests a minute, so the app can't query it while a user waits. The catalog is synced into the local database by a resumable command, and every page reads from there.
+- **Mature content.** Hiding titles flagged `isAdult` was easy. Titles carrying an adult tag were not: one adult tag at a low rank would hide a harmless show. I added `MATURE_TAG_MIN_RANK` so a tag only counts when it is prominent for that title, and made the server apply the filter everywhere (search, recommendations, the AI box), not just the UI.
+- **Recommendations that look right.** Early rankings were technically similar but felt wrong. Same-studio shows such as Ghibli films did not cluster, and one tag could drag a result off course. I kept notes in `docs/recs-tuning.md` and ran quiz evaluations (`docs/scratch/`) to tune weights.
+- **Importing from MyAnimeList.** MAL and AniList use different ids, so every imported entry has to be matched through AniList's `idMal` field, and unmatched entries are reported back to the user. Public lists come from Jikan, which also rate-limits.
+- **Security details.** CSRF protection had to cover the quiz profile save, and the auth rate limiter must trust `X-Forwarded-For` only from configured proxies, or anyone could dodge the limit by faking the header.
+- **Deploying on free tiers.** Render's free plan has no pre-deploy hook, so migrations run from a start script on every boot. A suspended free Postgres database also left dead pooled connections, so connections are now pinged before use.
+- **The redesign.** I rebuilt every page once with a new look, using each cover's own colour as the accent.
 ## Tech stack
 
 | Layer | What I used |
@@ -51,9 +51,7 @@ More detail on the design is in `docs/architecture.md` and `docs/design.md`.
 
 ## AI disclosure
 
-> **TODO (confirm and put in your own words):** this is what I can state as fact, but you know the full extent.
-
-This project was built with Claude Code (Anthropic's coding assistant), which wrote or helped write a large share of the code, tests and docs. The project instructions it worked from are in `CLAUDE.md` and `AGENTS.md`. The Gemini model is also an AI feature of the product itself, used only for the natural-language box.
+This project was built with Claude Code (Anthropic's coding assistant), which wrote or helped write a large share of the code, tests and docs. The project instructions it worked from are in `CLAUDE.md` and `AGENTS.md`. The Gemini model is also an AI feature of the product itself, used only for the natural-language box. This README was drafted with Claude Code's help.
 
 ## Setup
 
