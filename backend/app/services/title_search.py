@@ -10,6 +10,9 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.text import normalize_title_search, sanitize_fts_query
 from app.models.anime import Anime
 
+# Each word is one more pass over the titles on PostgreSQL.
+MAX_WORDS = 12
+
 # SQLite's FTS tokenizer ignores these accents; PostgreSQL has to be told to.
 _ACCENTED = "áàâäãåāéèêëēíìîïīóòôöõōúùûüūñç"
 _PLAIN = "aaaaaaaeeeeeiiiiioooooouuuuunc"
@@ -33,7 +36,7 @@ def title_search_clause(query: str | None, dialect: str) -> ColumnElement[bool] 
             func.lower(normalized_title_column(names)), _ACCENTED, _PLAIN
         )
         # Words hold only letters, digits and "_", so they are safe in a pattern.
-        words = re.findall(r"\w+", expression.translate(_STRIP_ACCENTS))
+        words = re.findall(r"\w+", expression.translate(_STRIP_ACCENTS))[:MAX_WORDS]
         patterns = [rf"\m{word}\M" for word in words[:-1]] + [rf"\m{words[-1]}"]
         # shortcut: scans every title, fine for a few thousand; add a tsvector
         # column with an index if the catalog grows far past that.

@@ -403,3 +403,9 @@ async def test_search_ignores_accents_and_needs_whole_words(
         assert await ids(query) == [900001], query
     for query in ("poke tabi", "kemon"):
         assert await ids(query) == [], query
+
+
+@pytest.mark.asyncio
+async def test_search_length_is_limited(client: AsyncClient, seeded_catalog):
+    assert (await client.get("/api/anime", params={"q": "a " * 100})).status_code == 200
+    assert (await client.get("/api/anime", params={"q": "a" * 201})).status_code == 422

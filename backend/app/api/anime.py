@@ -114,7 +114,8 @@ def serialize_anime_detail(
 async def list_anime(
     db: Annotated[AsyncSession, Depends(get_db)],
     q: Annotated[
-        str | None, Query(description="Search across title fields and synonyms")
+        str | None,
+        Query(max_length=200, description="Search across title fields and synonyms"),
     ] = None,
     genres: Annotated[
         list[str] | None, Query(description="Must match all selected genres")
