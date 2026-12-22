@@ -107,6 +107,20 @@ describe("card pages", () => {
     );
   });
 
+  it("deletes a card only after confirming", async () => {
+    vi.spyOn(api, "savedCard").mockResolvedValue(card);
+    const remove = vi.spyOn(api, "deleteCard").mockResolvedValue(undefined);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderAt("/card/abc");
+    const button = await screen.findByRole("button", { name: "Delete card" });
+    fireEvent.click(button);
+    expect(remove).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(button);
+    expect(await screen.findByText("Card deleted")).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledWith("abc");
+  });
+
   it("shows why a list could not be used", async () => {
     vi.spyOn(api, "createCard").mockRejectedValue(
       new ApiError("This MyAnimeList list is private.", 400)

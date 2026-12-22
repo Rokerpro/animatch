@@ -245,3 +245,14 @@ async def test_list_matching_drops_unknown_and_mature_titles(
     assert await match_list(db_session, entries, index) == [
         {"anime_id": 16498, "status": "completed", "rating": 9}
     ]
+
+
+@pytest.mark.asyncio
+async def test_deleted_card_is_gone_and_a_new_one_gets_a_new_link(client, catalog, mal):
+    body = {"mal_username": "alice"}
+    slug = (await client.post("/api/cards", json=body)).json()["slug"]
+    assert (await client.delete(f"/api/cards/{slug}")).status_code == 204
+    for path in ("", "/image", "/share"):
+        assert (await client.get(f"/api/cards/{slug}{path}")).status_code == 404
+    assert (await client.delete(f"/api/cards/{slug}")).status_code == 404
+    assert (await client.post("/api/cards", json=body)).json()["slug"] != slug

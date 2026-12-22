@@ -184,6 +184,20 @@ async def get_card(row: SavedCard) -> SavedCardResponse:
     return _response(row)
 
 
+@router.delete(
+    "/cards/{slug}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[create_limit],
+)
+async def delete_card(
+    row: SavedCard, db: Annotated[AsyncSession, Depends(get_db)]
+) -> None:
+    """Remove a card. Cards have no owner, so whoever has the link may do this:
+    the person it describes is often not the one who made it."""
+    await db.delete(row)
+    await db.commit()
+
+
 # No .png in the path: nginx serves *.png from the static files, even under /api.
 @router.get("/cards/{slug}/image", response_class=Response, dependencies=[read_limit])
 async def get_card_image(row: SavedCard) -> Response:

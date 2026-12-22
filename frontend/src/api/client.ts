@@ -119,6 +119,7 @@ async function request<T>(
         code
       );
     }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   } catch (error) {
     if (timedOut) {
@@ -282,6 +283,10 @@ export const api = {
     ),
   savedCard: (slug: string) =>
     request<SavedCard>(`/api/cards/${encodeURIComponent(slug)}`),
+  deleteCard: (slug: string) =>
+    request<void>(`/api/cards/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    }),
   cardImageUrl: (slug: string) =>
     `${baseUrl}/api/cards/${encodeURIComponent(slug)}/image`,
   // The API page carries the preview tags, then forwards to the card.

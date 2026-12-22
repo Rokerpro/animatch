@@ -115,7 +115,8 @@ function StartPage({
             {pending ? pendingLabel : submitLabel}
           </button>
           <p className="field-hint">
-            Works with public lists. Anyone with the link can see the result.
+            Works with public lists. Anyone with the link can see or delete the
+            result.
           </p>
         </form>
       )}
@@ -131,6 +132,26 @@ function ShareActions({
   children: ReactNode;
 }) {
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => api.deleteCard(slug),
+    onSuccess: () => {
+      navigate("/", { replace: true, state: { showHome: true } });
+      client.removeQueries({ queryKey: cardKey(slug) });
+      showToast("Card deleted", "success");
+    },
+    onError: (error) =>
+      showToast(getErrorMessage(error, "Could not delete the card"), "error"),
+  });
+  function confirmDelete() {
+    if (
+      window.confirm(
+        "Delete this card? Its link will stop working for everyone."
+      )
+    )
+      remove.mutate();
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(api.cardShareUrl(slug));
@@ -156,6 +177,14 @@ function ShareActions({
         Download image
       </a>
       {children}
+      <button
+        className="danger-action"
+        disabled={remove.isPending}
+        onClick={confirmDelete}
+        type="button"
+      >
+        {remove.isPending ? "Deleting…" : "Delete card"}
+      </button>
     </div>
   );
 }
