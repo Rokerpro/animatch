@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import "../styles/account.css";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, getErrorMessage } from "../api/client";
@@ -7,9 +6,9 @@ import { queryKeys, useProviders } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { useToast } from "../components/useToast";
 import { safeNextPath } from "../auth/nextPath";
-import { CircleAlert, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { PageTitle } from "../components/PageTitle";
-import { PosterStack } from "../components/PosterStack";
+import { AuthError, AuthLayout } from "../components/AuthLayout";
 import {
   clearSavedQuiz,
   markQuizProfileSaved,
@@ -108,107 +107,96 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
   const isLogin = mode === "login";
   return (
-    <section className="auth-page">
-      <div className="auth-main">
-        <PageTitle lead={isLogin ? "Sign in" : "Create an account"} />
-        <p className="page-subtitle">
-          {isLogin
-            ? "Pick up your list and recommendations where you left off."
-            : "Save your list and get picks that learn from it."}
-        </p>
-        {providers.data?.google && (
-          <>
-            <a className="google-button" href={api.googleLogin()}>
-              <GoogleMark />
-              {isLogin ? "Sign in with Google" : "Sign up with Google"}
-            </a>
-            <div aria-hidden="true" className="auth-or">
-              or
-            </div>
-          </>
-        )}
-        <form className="auth-form" onSubmit={submit}>
-          {!isLogin && (
-            <label className="field">
-              <span>Display name</span>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="nickname"
-                placeholder="What should we call you?"
-              />
-            </label>
-          )}
+    <AuthLayout
+      title={isLogin ? "Sign in" : "Create an account"}
+      subtitle={
+        isLogin
+          ? "Pick up your list and recommendations where you left off."
+          : "Save your list and get picks that learn from it."
+      }
+    >
+      {providers.data?.google && (
+        <>
+          <a className="google-button" href={api.googleLogin()}>
+            <GoogleMark />
+            {isLogin ? "Sign in with Google" : "Sign up with Google"}
+          </a>
+          <div aria-hidden="true" className="auth-or">
+            or
+          </div>
+        </>
+      )}
+      <form className="auth-form" onSubmit={submit}>
+        {!isLogin && (
           <label className="field">
-            <span>Email</span>
+            <span>Display name</span>
             <input
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="nickname"
+              placeholder="What should we call you?"
             />
           </label>
-          <div className="field">
-            <label className="field" htmlFor="auth-password">
-              <span>Password</span>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={isLogin ? 1 : 10}
-                autoComplete={isLogin ? "current-password" : "new-password"}
-                aria-describedby={isLogin ? undefined : "password-hint"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            {!isLogin && (
-              <p className="field-hint" id="password-hint">
-                At least 10 characters.
-              </p>
-            )}
-          </div>
-          {error && (
-            <div className="status-box status-error auth-error" role="alert">
-              <CircleAlert aria-hidden="true" />
-              <p>{error}</p>
-            </div>
+        )}
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <div className="field">
+          <label className="field" htmlFor="auth-password">
+            <span>Password</span>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              minLength={isLogin ? 1 : 10}
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              aria-describedby={isLogin ? undefined : "password-hint"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {!isLogin && (
+            <p className="field-hint" id="password-hint">
+              At least 10 characters.
+            </p>
           )}
-          <button disabled={submitting} type="submit">
-            {submitting
-              ? isLogin
-                ? "Signing in…"
-                : "Creating account…"
-              : isLogin
-                ? "Sign in"
-                : "Create account"}
-          </button>
-        </form>
-        <p className="auth-switch">
-          {isLogin ? (
-            <>
-              New here? <Link to="/register">Create an account</Link>
-            </>
-          ) : (
-            <>
-              Already registered? <Link to="/login">Sign in</Link>
-            </>
+          {isLogin && (
+            <p className="auth-forgot">
+              <Link to="/forgot-password">Forgot your password?</Link>
+            </p>
           )}
-        </p>
-      </div>
-      <aside className="auth-aside">
-        <PosterStack />
-        <div className="auth-aside-copy">
-          <h2>Your list follows you.</h2>
-          <p>
-            Saved titles, For You picks and quiz results stay with your account,
-            on any device.
-          </p>
         </div>
-      </aside>
-    </section>
+        <AuthError message={error} />
+        <button disabled={submitting} type="submit">
+          {submitting
+            ? isLogin
+              ? "Signing in…"
+              : "Creating account…"
+            : isLogin
+              ? "Sign in"
+              : "Create account"}
+        </button>
+      </form>
+      <p className="auth-switch">
+        {isLogin ? (
+          <>
+            New here? <Link to="/register">Create an account</Link>
+          </>
+        ) : (
+          <>
+            Already registered? <Link to="/login">Sign in</Link>
+          </>
+        )}
+      </p>
+    </AuthLayout>
   );
 }
 function GoogleMark() {
@@ -255,6 +243,7 @@ export function SettingsPage() {
   useEffect(() => setDisplayName(loadedName), [loadedName]);
   const [nameError, setNameError] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [resending, setResending] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -271,6 +260,18 @@ export function SettingsPage() {
       setNameError(getErrorMessage(reason, "Could not save display name"));
     } finally {
       setSavingName(false);
+    }
+  }
+  async function resendVerification() {
+    setResending(true);
+    try {
+      const { message } = await api.resendVerification();
+      showToast(message, "success");
+      await refresh();
+    } catch (reason) {
+      showToast(getErrorMessage(reason, "Could not send the link"), "error");
+    } finally {
+      setResending(false);
     }
   }
   async function deleteAccount() {
@@ -378,9 +379,25 @@ export function SettingsPage() {
               <div className="settings-row">
                 <div className="settings-row-copy">
                   <p className="settings-label">Email</p>
-                  <p className="muted">The address you sign in with.</p>
+                  <p className="muted">
+                    {user.email_verified_at === null
+                      ? "Not confirmed yet. Use the link we emailed you."
+                      : "The address you sign in with."}
+                  </p>
                 </div>
-                <p className="settings-value">{user.email}</p>
+                <div className="settings-row-control">
+                  <p className="settings-value">{user.email}</p>
+                  {user.email_verified_at === null && (
+                    <button
+                      className="secondary-action"
+                      disabled={resending}
+                      onClick={() => void resendVerification()}
+                      type="button"
+                    >
+                      {resending ? "Sending…" : "Resend link"}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </section>

@@ -1,12 +1,18 @@
 import type { ReactNode } from "react";
 import { Routes, Route } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
+import { SlowServerNotice } from "./components/SlowServerNotice";
 import { ToastProvider } from "./components/ToastProvider";
 import { AuthProvider } from "./auth/AuthContext";
 import { BrowsePage } from "./pages/BrowsePage";
 import { AnimeDetailPage } from "./pages/AnimeDetailPage";
 import { SimilarAnimePage } from "./pages/SimilarAnimePage";
 import { LoginPage, RegisterPage, SettingsPage } from "./pages/AuthPages";
+import {
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  VerifyEmailPage,
+} from "./pages/AccountEmailPages";
 import { LandingPage, QuizPage, ResultsPage } from "./pages/QuizPages";
 import { ForYouPage } from "./pages/ForYouPage";
 import { ListPage } from "./pages/ListPage";
@@ -42,6 +48,7 @@ function PageShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <Navbar />
+      <SlowServerNotice />
       <main className="app-main" id="main-content">
         {children}
       </main>
@@ -64,6 +71,9 @@ export function App() {
             <Route path="/similar/:id" element={<SimilarAnimePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/for-you" element={<ForYouPage />} />
             <Route path="/list" element={<ListPage />} />

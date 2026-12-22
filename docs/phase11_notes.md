@@ -60,7 +60,7 @@ stay valid until the first reset.
 - **Error reporting:** set `SENTRY_DSN` to enable Sentry; personal data is not sent.
 - **Email:** set `EMAIL_BACKEND=smtp` with `SMTP_*` and `EMAIL_FROM` for password
   reset and verification mail. The links point at `FRONTEND_URL/reset-password`
-  and `FRONTEND_URL/verify-email`; those frontend pages still need to be built.
+  and `FRONTEND_URL/verify-email`. Render's free plan blocks ports 25, 465 and 587.
 
 ## Request throttling
 
