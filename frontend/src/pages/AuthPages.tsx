@@ -429,7 +429,8 @@ export function SettingsPage() {
                 <div className="settings-row-copy">
                   <p className="settings-label">Download your data</p>
                   <p className="muted">
-                    Your account, quiz answers, list and hidden picks as a JSON
+                    Your account, quiz answers, list, hidden picks and the
+                    activity we record to improve recommendations, as a JSON
                     file.
                   </p>
                 </div>

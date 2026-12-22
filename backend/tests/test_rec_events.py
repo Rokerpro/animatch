@@ -130,6 +130,21 @@ async def test_failed_write_does_not_break_request(
 
 
 @pytest.mark.asyncio
+async def test_undo_hide_survives_a_failed_event_write(
+    client, indexed, register_user, monkeypatch
+):
+    headers = {"X-CSRF-Token": await register_user("ev-undo@example.com")}
+    await client.put("/api/recs/feedback/16498", headers=headers)
+    monkeypatch.setattr(
+        "app.api.recs.action_row",
+        lambda *_: {"user_id": 999999, "event_type": "view", "anime_id": 16498},
+    )
+    undone = await client.delete("/api/recs/feedback/16498", headers=headers)
+    assert undone.status_code == 200
+    assert undone.json()["anime_ids"] == []
+
+
+@pytest.mark.asyncio
 async def test_export_and_account_deletion(client, indexed, register_user, db_session):
     headers = {"X-CSRF-Token": await register_user("ev-gdpr@example.com")}
     await client.put("/api/list/16498", json={"status": "watching"}, headers=headers)

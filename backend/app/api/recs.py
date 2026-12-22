@@ -699,9 +699,10 @@ async def delete_rec_feedback(
         )
     )
     await db.commit()
+    # Read before logging: a failed event write rolls back and expires current_user.
+    ids = await load_hidden_ids(db, current_user.id)
     if removed.rowcount:
         await record_events(
             db, [action_row(current_user.id, "undo_not_interested", anime_id)]
         )
-    ids = await load_hidden_ids(db, current_user.id)
     return RecFeedbackResponse(anime_ids=sorted(ids))
