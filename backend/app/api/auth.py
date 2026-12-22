@@ -13,7 +13,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_optional_user, verify_csrf
@@ -31,6 +31,7 @@ from app.db.session import get_db
 from app.models.list_entry import ListEntry
 from app.models.rec_feedback import RecFeedback
 from app.models.user import User
+from app.schemas.errors import ApiErrorResponse
 from app.schemas.user import (
     AuthProvidersResponse,
     CsrfTokenResponse,
@@ -43,7 +44,9 @@ from app.schemas.user import (
     UserRegisterRequest,
     UserResponse,
     UserUpdateRequest,
+    VerificationRequiredResponse,
     VerifyEmailRequest,
+    VerifyEmailResponse,
 )
 from app.services.email import send_email_safely
 from app.services.email_tokens import consume_token, issue_token
@@ -79,6 +82,24 @@ async def queue_verification_email(
         f"Confirm your email address:\n\n{link}\n\n"
         f"This link expires in {settings.EMAIL_VERIFY_TTL_HOURS} hours.",
     )
+
+
+async def delete_stale_unverified(db: AsyncSession) -> None:
+    """Free addresses whose owner never confirmed.
+
+    These accounts could never sign in, so they hold no data. Runs on sign-up, the
+    only time a taken address matters, so no scheduled job is needed.
+    """
+    cutoff = datetime.now(UTC) - timedelta(days=settings.UNVERIFIED_ACCOUNT_DAYS)
+    await db.execute(
+        delete(User).where(
+            User.email_verified_at.is_(None),
+            User.google_sub.is_(None),
+            User.created_at >= settings.EMAIL_VERIFICATION_REQUIRED_SINCE,
+            User.created_at < cutoff,
+        )
+    )
+    await db.commit()
 
 
 def require_linkable(user: User, google_email: str) -> None:
@@ -165,7 +186,7 @@ async def get_auth_providers() -> AuthProvidersResponse:
 
 @router.post(
     "/register",
-    response_model=UserResponse,
+    response_model=UserResponse | VerificationRequiredResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def register(
@@ -174,8 +195,8 @@ async def register(
     response: Response,
     background: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> UserResponse:
-    """Registers a new user with email and password."""
+) -> UserResponse | VerificationRequiredResponse:
+    """Registers a new user; signs them in unless the email must be confirmed first."""
     client_ip = get_client_ip(request)
     auth_rate_limiter.check_rate_limit(ip=client_ip, email=payload.email)
 
@@ -187,6 +208,9 @@ async def register(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(err),
         ) from err
+
+    if settings.email_verification_required:
+        await delete_stale_unverified(db)
 
     # Check if user already exists
     existing_result = await db.execute(select(User).where(User.email == payload.email))
@@ -214,18 +238,29 @@ async def register(
 
     auth_rate_limiter.record_success(ip=client_ip, email=payload.email)
     await queue_verification_email(db, user, background)
+    if settings.email_verification_required:
+        return VerificationRequiredResponse(email=user.email)
     set_auth_cookies(response, user.id, user.email, user.session_version)
 
     return UserResponse.model_validate(user)
 
 
-@router.post("/login", response_model=UserResponse)
+@router.post(
+    "/login",
+    response_model=UserResponse,
+    responses={
+        403: {
+            "model": ApiErrorResponse,
+            "description": "The password is right but the email is not confirmed.",
+        }
+    },
+)
 async def login(
     payload: UserLoginRequest,
     request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> UserResponse:
+) -> UserResponse | JSONResponse:
     """Authenticates a user with email and password using constant-time verification."""
     client_ip = get_client_ip(request)
     auth_rate_limiter.check_rate_limit(ip=client_ip, email=payload.email)
@@ -240,6 +275,17 @@ async def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
+        )
+
+    # Checked after the password, so it says nothing to someone guessing. Failures are
+    # not cleared here, or signing in would reset the limit on resending the link.
+    if settings.email_verification_required and user.email_verified_at is None:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "detail": "Confirm your email first. Use the link we emailed you.",
+                "code": "email_unverified",
+            },
         )
 
     auth_rate_limiter.record_success(ip=client_ip, email=payload.email)
@@ -317,13 +363,19 @@ async def reset_password(
     return {"message": "Password updated. You can now sign in."}
 
 
-@router.post("/verify-email")
+@router.post("/verify-email", response_model=VerifyEmailResponse)
 async def verify_email(
     payload: VerifyEmailRequest,
     request: Request,
+    response: Response,
+    current_user: Annotated[User | None, Depends(get_optional_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> dict[str, str]:
-    """Confirm an email address using a verification token."""
+) -> VerifyEmailResponse:
+    """Confirm an email address using a verification token.
+
+    When confirming is required it also signs the user in, but never replaces an
+    existing session: a link from someone else must not switch accounts.
+    """
     client_ip = get_client_ip(request)
     auth_rate_limiter.check_rate_limit(ip=client_ip)
 
@@ -337,7 +389,29 @@ async def verify_email(
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)
     await db.commit()
-    return {"message": "Email verified."}
+    if not settings.email_verification_required or current_user is not None:
+        return VerifyEmailResponse(message="Email verified.")
+    set_auth_cookies(response, user.id, user.email, user.session_version)
+    return VerifyEmailResponse(
+        message="Email verified.", user=UserResponse.model_validate(user)
+    )
+
+
+@router.post("/request-verification")
+async def request_verification(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, str]:
+    """Resend the link while signed out. Never reveals if the account exists."""
+    client_ip = get_client_ip(request)
+    auth_rate_limiter.check_rate_limit(ip=client_ip, email=payload.email)
+    auth_rate_limiter.record_failure(ip=client_ip, email=payload.email)
+    user = await db.scalar(select(User).where(User.email == payload.email))
+    if user is not None and user.email_verified_at is None:
+        await queue_verification_email(db, user, background)
+    return {"message": "If that account needs confirming, a new link was sent."}
 
 
 @router.post("/resend-verification")

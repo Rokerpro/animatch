@@ -700,7 +700,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Registers a new user with email and password.",
+        "description": "Registers a new user; signs them in unless the email must be confirmed first.",
         "operationId": "register_api_auth_register_post",
         "requestBody": {
           "content": {
@@ -718,7 +718,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UserResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VerificationRequiredResponse"
+                    }
+                  ],
+                  "title": "Response Register Api Auth Register Post"
                 }
               }
             }
@@ -761,6 +769,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is right but the email is not confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -876,13 +894,89 @@
           "auth"
         ],
         "summary": "Verify Email",
-        "description": "Confirm an email address using a verification token.",
+        "description": "Confirm an email address using a verification token.\n\nWhen confirming is required it also signs the user in, but never replaces an\nexisting session: a link from someone else must not switch accounts.",
         "operationId": "verify_email_api_auth_verify_email_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyEmailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/request-verification": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request Verification",
+        "description": "Resend the link while signed out. Never reveals if the account exists.",
+        "operationId": "request_verification_api_auth_request_verification_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
               }
             }
           },
@@ -898,7 +992,7 @@
                     "type": "string"
                   },
                   "type": "object",
-                  "title": "Response Verify Email Api Auth Verify Email Post"
+                  "title": "Response Request Verification Api Auth Request Verification Post"
                 }
               }
             }
@@ -6219,6 +6313,26 @@
         ],
         "title": "ValidationErrorItem"
       },
+      "VerificationRequiredResponse": {
+        "properties": {
+          "verification_required": {
+            "type": "boolean",
+            "const": true,
+            "title": "Verification Required",
+            "default": true
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "VerificationRequiredResponse",
+        "description": "Registration succeeded, but the email must be confirmed before signing in."
+      },
       "VerifyEmailRequest": {
         "properties": {
           "token": {
@@ -6234,6 +6348,30 @@
         ],
         "title": "VerifyEmailRequest",
         "description": "Schema for confirming an email address."
+      },
+      "VerifyEmailResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "VerifyEmailResponse",
+        "description": "The user is set when confirming also signed them in."
       }
     }
   }

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, getErrorMessage } from "../api/client";
 import { queryKeys } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
+import { useSaveLocalProfile } from "../auth/useSaveLocalProfile";
 import { AuthError, AuthLayout } from "../components/AuthLayout";
 
 /** Runs one request at a time and keeps its error and done state. */
@@ -168,6 +169,8 @@ export function ResetPasswordPage() {
 export function VerifyEmailPage() {
   const token = useSearchParams()[0].get("token") ?? "";
   const { user, refresh } = useAuth();
+  const queryClient = useQueryClient();
+  const saveLocalProfile = useSaveLocalProfile();
   const { submitting, error, done, run } = useSubmit(
     "Could not confirm your email"
   );
@@ -190,8 +193,8 @@ export function VerifyEmailPage() {
       title="Confirm your email"
       subtitle={
         token
-          ? "One click and you’re done."
-          : "Open the full link from your email, or send a new one from Settings."
+          ? "If you didn’t create an AniMatch account with this address, close this page."
+          : "Open the full link from your email, or ask for a new one."
       }
     >
       <div className="auth-form">
@@ -201,7 +204,11 @@ export function VerifyEmailPage() {
             disabled={submitting}
             onClick={() =>
               void run(async () => {
-                await api.verifyEmail(token);
+                const verified = await api.verifyEmail(token);
+                if (verified.user) {
+                  queryClient.setQueryData(queryKeys.me, verified.user);
+                  void saveLocalProfile(verified.user.id, false);
+                }
                 await refresh();
               })
             }
@@ -213,7 +220,11 @@ export function VerifyEmailPage() {
       </div>
       {(error || !token) && (
         <p className="auth-switch">
-          <Link to="/settings">Send a new link from Settings</Link>
+          {user ? (
+            <Link to="/settings">Send a new link from Settings</Link>
+          ) : (
+            <Link to="/login">Sign in to get a new link</Link>
+          )}
         </p>
       )}
     </AuthLayout>

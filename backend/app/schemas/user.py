@@ -1,7 +1,7 @@
 """Pydantic schemas for authentication and user accounts."""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -76,6 +76,20 @@ class UserResponse(BaseModel):
     taste_profile: dict[str, Any] | None = None
     created_at: datetime
     email_verified_at: datetime | None = None
+
+
+class VerificationRequiredResponse(BaseModel):
+    """Registration succeeded, but the email must be confirmed before signing in."""
+
+    verification_required: Literal[True] = True
+    email: str
+
+
+class VerifyEmailResponse(BaseModel):
+    """The user is set when confirming also signed them in."""
+
+    message: str
+    user: UserResponse | None = None
 
 
 class AuthProvidersResponse(BaseModel):

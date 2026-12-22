@@ -15,6 +15,7 @@ import type {
   SeasonsResponse,
   UserResponse,
   UserUpdateRequest,
+  VerificationRequired,
   QuizQuestion,
   QuizResponse,
   SavedCard,
@@ -297,7 +298,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
   register: (body: RegisterRequest) =>
-    request<UserResponse>("/api/auth/register", {
+    request<UserResponse | VerificationRequired>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(body),
     }),
@@ -311,11 +312,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ token, password }),
     }),
-  verifyEmail: (token: string) =>
-    request<{ message: string }>("/api/auth/verify-email", {
+  requestVerification: (email: string) =>
+    request<{ message: string }>("/api/auth/request-verification", {
       method: "POST",
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ email }),
     }),
+  verifyEmail: (token: string) =>
+    request<{ message: string; user: UserResponse | null }>(
+      "/api/auth/verify-email",
+      {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }
+    ),
   resendVerification: async () => {
     const csrf = await api.csrf();
     return request<{ message: string }>("/api/auth/resend-verification", {
