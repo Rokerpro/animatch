@@ -12,6 +12,7 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from "./pages/AccountEmailPages";
+import { CompatPage, TasteCardPage } from "./pages/CardPages";
 import { LandingPage, QuizPage, ResultsPage } from "./pages/QuizPages";
 import { ForYouPage } from "./pages/ForYouPage";
 import { ListPage } from "./pages/ListPage";
@@ -76,6 +77,8 @@ export function App() {
             <Route path="/for-you" element={<ForYouPage />} />
             <Route path="/list" element={<ListPage />} />
             <Route path="/import" element={<MALImportPage />} />
+            <Route path="/card/:slug?" element={<TasteCardPage />} />
+            <Route path="/match/:slug?" element={<CompatPage />} />
             <Route path="/new" element={<NewPage />} />
             <Route path="/ask" element={<AskPage />} />
             <Route path="*" element={<NotFoundPage />} />

@@ -17,6 +17,7 @@ import type {
   UserUpdateRequest,
   QuizQuestion,
   QuizResponse,
+  SavedCard,
   TasteProfile,
   ListEntryPut,
   ListEntryResponse,
@@ -64,13 +65,19 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     ? error.message
     : fallback;
 }
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// Creating a card reads whole MyAnimeList lists, which can take a while.
+const CARD_TIMEOUT_MS = 60_000;
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 15_000
+): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, 15_000);
+  }, timeoutMs);
   const forwardAbort = () => controller.abort();
   if (init.signal?.aborted) controller.abort();
   else init.signal?.addEventListener("abort", forwardAbort, { once: true });
@@ -261,6 +268,28 @@ export const api = {
       headers: { "X-CSRF-Token": csrf.csrf_token },
     });
   },
+  createCard: (username: string) =>
+    request<SavedCard>(
+      "/api/cards",
+      { method: "POST", body: JSON.stringify({ mal_username: username }) },
+      CARD_TIMEOUT_MS
+    ),
+  createCompat: (body: { a: string; b: string }) =>
+    request<SavedCard>(
+      "/api/compat",
+      { method: "POST", body: JSON.stringify(body) },
+      CARD_TIMEOUT_MS
+    ),
+  savedCard: (slug: string) =>
+    request<SavedCard>(`/api/cards/${encodeURIComponent(slug)}`),
+  cardImageUrl: (slug: string) =>
+    `${baseUrl}/api/cards/${encodeURIComponent(slug)}/image`,
+  // The API page carries the preview tags, then forwards to the card.
+  cardShareUrl: (slug: string) =>
+    new URL(
+      `${baseUrl}/api/cards/${encodeURIComponent(slug)}/share`,
+      window.location.origin
+    ).href,
   me: () => request<UserResponse | null>("/api/auth/me"),
   providers: () => request<AuthProvidersResponse>("/api/auth/providers"),
   login: (body: LoginRequest) =>

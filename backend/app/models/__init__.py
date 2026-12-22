@@ -11,6 +11,7 @@ from app.models.list_entry import LIST_SOURCES, LIST_STATUSES, ListEntry
 from app.models.natural_language_usage import NaturalLanguageUsage
 from app.models.rec_event import RecEvent
 from app.models.rec_feedback import RecFeedback
+from app.models.taste_card import TasteCard
 from app.models.user import User
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "NaturalLanguageUsage",
     "RecEvent",
     "RecFeedback",
+    "TasteCard",
     "LIST_SOURCES",
     "LIST_STATUSES",
     "User",

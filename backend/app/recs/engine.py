@@ -1402,6 +1402,47 @@ def recommend_from_profile(
     return results
 
 
+def recommend_together(
+    vec_a: np.ndarray,
+    vec_b: np.ndarray,
+    exclude_ids: set[int],
+    n: int,
+    index: VectorIndex,
+) -> list[AnimeRecord]:
+    """Titles neither person has listed, scored by whoever would like them less."""
+    listed_franchises = {
+        rec.franchise_id
+        for anime_id in exclude_ids
+        if (rec := index.get(anime_id)) and rec.franchise_id is not None
+    }
+    candidates = _filter_and_relax_candidates(
+        index,
+        exclude_ids=exclude_ids,
+        exclude_franchise_ids=listed_franchises,
+        include_mature=False,
+        n=n,
+    )
+    if not candidates:
+        return []
+    matrix = index.matrix[candidates]
+    quality = np.array([index.records[i].quality_pct for i in candidates])
+    cosines = np.minimum(matrix @ vec_a, matrix @ vec_b)
+    relevance = np.minimum(
+        _relevance_scores(matrix @ vec_a), _relevance_scores(matrix @ vec_b)
+    )
+    collapsed = _collapse_franchises(
+        candidates,
+        final_scores=compute_final_score(relevance, quality),
+        raw_cosines=cosines,
+        rank_sims=relevance,
+        quality_scores=quality,
+        index=index,
+    )
+    scores = np.array([c.final_score for c in collapsed])
+    picks = mmr_rerank([c.cand_idx for c in collapsed], scores, index, n)
+    return [index.records[i] for i in picks]
+
+
 def explain_pair_debug(
     id_a: int,
     id_b: int,
