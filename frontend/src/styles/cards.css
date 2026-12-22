@@ -1,0 +1,81 @@
+/* Taste card and compatibility pages. */
+
+.taste-start {
+  max-width: 640px;
+  padding-top: 78px;
+}
+
+.taste-form {
+  display: grid;
+  gap: 20px;
+  margin-top: 36px;
+}
+
+.taste-form input {
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: var(--text-16);
+}
+
+.taste-form .primary-action {
+  height: 48px;
+}
+
+.taste-page {
+  display: grid;
+  gap: 64px;
+  padding-top: 48px;
+}
+
+.taste-panel {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 48px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.taste-panel p,
+.taste-section p {
+  margin: 0;
+}
+
+.taste-panel .page-title {
+  overflow-wrap: anywhere;
+}
+
+.taste-tagline {
+  color: var(--muted);
+  font-size: var(--text-21);
+}
+
+.taste-roast {
+  max-width: 640px;
+  font-size: var(--text-21);
+  line-height: 1.5;
+}
+
+.taste-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.taste-section {
+  display: grid;
+  gap: 20px;
+}
+
+@media (max-width: 640px) {
+  .taste-start {
+    padding-top: 48px;
+  }
+
+  .taste-panel {
+    padding: 28px 20px;
+  }
+}

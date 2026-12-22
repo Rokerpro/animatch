@@ -538,6 +538,38 @@
               "default": false,
               "title": "Includemature"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
           }
         ],
         "responses": {
@@ -1963,10 +1995,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Comma-separated anime IDs (1\u201350). Empty or non-integer values are rejected.",
+              "description": "Comma-separated anime IDs (1–50). Empty or non-integer values are rejected.",
               "title": "Ids"
             },
-            "description": "Comma-separated anime IDs (1\u201350). Empty or non-integer values are rejected."
+            "description": "Comma-separated anime IDs (1–50). Empty or non-integer values are rejected."
           },
           {
             "name": "includeMature",
@@ -3518,6 +3550,246 @@
           }
         }
       }
+    },
+    "/api/cards": {
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Create Card",
+        "description": "Build a taste card from a public MAL list, or return one from the last day.",
+        "operationId": "create_card_api_cards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compat": {
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Create Compat",
+        "description": "Compare two public MAL lists, or return a comparison from the last day.",
+        "operationId": "create_compat_api_compat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cards/{slug}": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Get Card",
+        "description": "A saved taste card or comparison.",
+        "operationId": "get_card_api_cards__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Delete Card",
+        "description": "Remove a card. Cards have no owner, so whoever has the link may do this:\nthe person it describes is often not the one who made it.",
+        "operationId": "delete_card_api_cards__slug__delete",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cards/{slug}/image": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Get Card Image",
+        "description": "The preview image as a PNG.",
+        "operationId": "get_card_image_api_cards__slug__image_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cards/{slug}/share": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Share Card",
+        "description": "The link people share: preview tags for crawlers, then on to the real page.",
+        "operationId": "share_card_api_cards__slug__share_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4011,6 +4283,109 @@
         "title": "AuthProvidersResponse",
         "description": "Schema indicating which external auth providers are configured."
       },
+      "CardRequest": {
+        "properties": {
+          "mal_username": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Mal Username"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mal_username"
+        ],
+        "title": "CardRequest"
+      },
+      "CompatData": {
+        "properties": {
+          "usernameA": {
+            "type": "string",
+            "title": "Usernamea"
+          },
+          "usernameB": {
+            "type": "string",
+            "title": "Usernameb"
+          },
+          "match": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Match"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "sharedCount": {
+            "type": "integer",
+            "title": "Sharedcount"
+          },
+          "sharedFavorites": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeCard"
+            },
+            "type": "array",
+            "title": "Sharedfavorites"
+          },
+          "disagreement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Disagreement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "watchTogether": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeCard"
+            },
+            "type": "array",
+            "title": "Watchtogether"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usernameA",
+          "usernameB",
+          "match",
+          "summary",
+          "sharedCount",
+          "sharedFavorites",
+          "watchTogether"
+        ],
+        "title": "CompatData"
+      },
+      "CompatRequest": {
+        "properties": {
+          "a": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "A"
+          },
+          "b": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "B"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "a",
+          "b"
+        ],
+        "title": "CompatRequest"
+      },
       "CsrfTokenResponse": {
         "properties": {
           "csrf_token": {
@@ -4024,6 +4399,28 @@
         ],
         "title": "CsrfTokenResponse",
         "description": "Double-submit CSRF value returned alongside its browser cookie."
+      },
+      "Disagreement": {
+        "properties": {
+          "anime": {
+            "$ref": "#/components/schemas/AnimeCard"
+          },
+          "ratingA": {
+            "type": "integer",
+            "title": "Ratinga"
+          },
+          "ratingB": {
+            "type": "integer",
+            "title": "Ratingb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anime",
+          "ratingA",
+          "ratingB"
+        ],
+        "title": "Disagreement"
       },
       "ExplanationSchema": {
         "properties": {
@@ -5298,6 +5695,54 @@
         "title": "ResetPasswordRequest",
         "description": "Schema for completing a password reset."
       },
+      "SavedCardResponse": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "card",
+              "compat"
+            ],
+            "title": "Kind"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TasteCardData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompatData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "kind",
+          "createdAt"
+        ],
+        "title": "SavedCardResponse"
+      },
       "SeasonsResponse": {
         "properties": {
           "main": {
@@ -5340,6 +5785,73 @@
           "name"
         ],
         "title": "TagDetail"
+      },
+      "TasteCardData": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "archetype": {
+            "type": "string",
+            "title": "Archetype"
+          },
+          "tagline": {
+            "type": "string",
+            "title": "Tagline"
+          },
+          "roast": {
+            "type": "string",
+            "title": "Roast"
+          },
+          "topGenres": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topgenres"
+          },
+          "topTags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toptags"
+          },
+          "ratedCount": {
+            "type": "integer",
+            "title": "Ratedcount"
+          },
+          "unusualOpinion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnusualOpinion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/AnimeCard"
+            },
+            "type": "array",
+            "title": "Picks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "archetype",
+          "tagline",
+          "roast",
+          "topGenres",
+          "topTags",
+          "ratedCount",
+          "picks"
+        ],
+        "title": "TasteCardData"
       },
       "TasteProfileRequest": {
         "properties": {
@@ -5448,6 +5960,28 @@
           "title"
         ],
         "title": "UnderstoodSeedTitle"
+      },
+      "UnusualOpinion": {
+        "properties": {
+          "anime": {
+            "$ref": "#/components/schemas/AnimeCard"
+          },
+          "rating": {
+            "type": "integer",
+            "title": "Rating"
+          },
+          "average": {
+            "type": "integer",
+            "title": "Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anime",
+          "rating",
+          "average"
+        ],
+        "title": "UnusualOpinion"
       },
       "UserLoginRequest": {
         "properties": {

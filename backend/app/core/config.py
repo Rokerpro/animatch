@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     # Requests per minute per client IP; 0 disables the limit.
     RATE_LIMIT_RECS_PER_MINUTE: int = 60
     RATE_LIMIT_CATALOG_PER_MINUTE: int = 240
+    # Taste cards and comparisons each fetch lists from MyAnimeList.
+    RATE_LIMIT_CARDS_PER_MINUTE: int = 5
 
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./animatch.db"

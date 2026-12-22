@@ -301,6 +301,14 @@
 
 /* Bottom strip ----------------------------------------------------- */
 
+.landing-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 24px;
+}
+
 .landing-strip {
   display: grid;
   grid-template-columns: 1fr 1fr;

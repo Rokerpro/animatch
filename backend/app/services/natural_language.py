@@ -101,25 +101,22 @@ def _user_message(text: str, previous: dict[str, Any] | None) -> str:
     )
 
 
-async def translate_request(
-    text: str, previous: dict[str, Any] | None = None
+async def generate_json(
+    system: str, text: str, schema: dict[str, Any], temperature: float
 ) -> dict[str, Any]:
-    """Ask Gemini for constrained inputs; discard provider-specific failures."""
-    ids = _question_and_answer_ids()
+    """One structured Gemini call; any failure becomes GeminiUnavailable."""
     model = settings.GEMINI_MODEL.strip()
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model}:generateContent"
     )
     body = {
-        "systemInstruction": {"parts": [{"text": _system_instruction()}]},
-        "contents": [
-            {"role": "user", "parts": [{"text": _user_message(text, previous)}]}
-        ],
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": text}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "responseSchema": _response_schema(),
-            "temperature": 0.1,
+            "responseSchema": schema,
+            "temperature": temperature,
         },
     }
     try:
@@ -131,7 +128,7 @@ async def translate_request(
             )
         if response.status_code != 200:
             logger.warning(
-                "Gemini natural-language request failed: status=%s",
+                "Gemini request failed: status=%s",
                 response.status_code,
             )
             raise GeminiUnavailable
@@ -143,10 +140,22 @@ async def translate_request(
     except GeminiUnavailable:
         raise
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
-        logger.warning(
-            "Gemini natural-language request failed: error=%s", type(exc).__name__
-        )
+        logger.warning("Gemini request failed: error=%s", type(exc).__name__)
         raise GeminiUnavailable from None
+    return parsed
+
+
+async def translate_request(
+    text: str, previous: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Ask Gemini for constrained inputs; discard anything outside the vocabulary."""
+    ids = _question_and_answer_ids()
+    parsed = await generate_json(
+        system=_system_instruction(),
+        text=_user_message(text, previous),
+        schema=_response_schema(),
+        temperature=0.1,
+    )
 
     raw_answers = parsed.get("quiz_answers")
     answers: dict[str, str] = {}

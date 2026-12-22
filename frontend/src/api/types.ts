@@ -116,6 +116,42 @@ export interface UserResponse {
   created_at: string;
   email_verified_at?: string | null;
 }
+export interface TasteCardData {
+  username: string;
+  archetype: string;
+  tagline: string;
+  roast: string;
+  topGenres: string[];
+  topTags: string[];
+  ratedCount: number;
+  unusualOpinion: {
+    anime: AnimeCardData;
+    rating: number;
+    average: number;
+  } | null;
+  picks: AnimeCardData[];
+}
+export interface CompatData {
+  usernameA: string;
+  usernameB: string;
+  match: number;
+  summary: string;
+  sharedCount: number;
+  sharedFavorites: AnimeCardData[];
+  disagreement: {
+    anime: AnimeCardData;
+    ratingA: number;
+    ratingB: number;
+  } | null;
+  watchTogether: AnimeCardData[];
+}
+export interface SavedCard {
+  slug: string;
+  kind: "card" | "compat";
+  createdAt: string;
+  card: TasteCardData | null;
+  compat: CompatData | null;
+}
 export interface AuthProvidersResponse {
   google: boolean;
 }

@@ -17,6 +17,7 @@ import type {
   UserUpdateRequest,
   QuizQuestion,
   QuizResponse,
+  SavedCard,
   TasteProfile,
   ListEntryPut,
   ListEntryResponse,
@@ -114,6 +115,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         code
       );
     }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   } catch (error) {
     if (timedOut) {
@@ -263,6 +265,30 @@ export const api = {
       headers: { "X-CSRF-Token": csrf.csrf_token },
     });
   },
+  createCard: (username: string) =>
+    request<SavedCard>("/api/cards", {
+      method: "POST",
+      body: JSON.stringify({ mal_username: username }),
+    }),
+  createCompat: (body: { a: string; b: string }) =>
+    request<SavedCard>("/api/compat", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  savedCard: (slug: string) =>
+    request<SavedCard>(`/api/cards/${encodeURIComponent(slug)}`),
+  deleteCard: (slug: string) =>
+    request<void>(`/api/cards/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    }),
+  cardImageUrl: (slug: string) =>
+    `${baseUrl}/api/cards/${encodeURIComponent(slug)}/image`,
+  // The API page carries the preview tags, then forwards to the card.
+  cardShareUrl: (slug: string) =>
+    new URL(
+      `${baseUrl}/api/cards/${encodeURIComponent(slug)}/share`,
+      window.location.origin
+    ).href,
   me: () => request<UserResponse | null>("/api/auth/me"),
   providers: () => request<AuthProvidersResponse>("/api/auth/providers"),
   login: (body: LoginRequest) =>
