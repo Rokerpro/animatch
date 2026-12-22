@@ -123,6 +123,23 @@
   margin: 28px 0 0;
 }
 
+.auth-resend {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.auth-form .auth-resend {
+  margin-top: 0;
+}
+
+.auth-resend p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .auth-forgot {
   margin: 0;
   font-size: 14px;

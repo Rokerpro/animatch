@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, getErrorMessage } from "../api/client";
+import { ApiError, api, getErrorMessage } from "../api/client";
 import { queryKeys, useProviders } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { useToast } from "../components/useToast";
@@ -9,16 +9,10 @@ import { safeNextPath } from "../auth/nextPath";
 import { LogOut } from "lucide-react";
 import { PageTitle } from "../components/PageTitle";
 import { AuthError, AuthLayout } from "../components/AuthLayout";
-import {
-  clearSavedQuiz,
-  markQuizProfileSaved,
-  readSavedQuiz,
-} from "../quizStorage";
-import {
-  clearSavedStart,
-  markStartProfileSaved,
-  readSavedStart,
-} from "../startStorage";
+import { ResendLink } from "../components/ResendLink";
+import { useSaveLocalProfile } from "../auth/useSaveLocalProfile";
+import { clearSavedQuiz } from "../quizStorage";
+import { clearSavedStart } from "../startStorage";
 function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,6 +25,9 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [search] = useSearchParams();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const saveLocalProfile = useSaveLocalProfile();
+  const [unverified, setUnverified] = useState(false);
+  const [sentTo, setSentTo] = useState("");
   const next = safeNextPath(search.get("next"));
   if (user) return <Navigate to={next} replace />;
   async function submit(event: FormEvent) {
@@ -38,6 +35,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
     if (submitting) return;
     setSubmitting(true);
     setError("");
+    setUnverified(false);
     try {
       const authenticatedUser =
         mode === "login"
@@ -47,64 +45,45 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
               password,
               display_name: name || undefined,
             });
-      queryClient.setQueryData(queryKeys.me, authenticatedUser);
-      const quiz = readSavedQuiz();
-      const start = readSavedStart();
-      const localProfile = {
-        quiz_answers: quiz?.answers ?? null,
-        liked_ids: start?.liked_ids ?? [],
-      };
-      const hasLocalData = Boolean(quiz || start);
-      const needsProfileSave = Boolean(
-        (quiz && quiz.profileSavedFor !== authenticatedUser.id) ||
-        (start && start.profile_saved_for !== authenticatedUser.id)
-      );
-      if (
-        (mode === "login" && hasLocalData) ||
-        (mode === "register" && needsProfileSave)
-      ) {
-        void (async () => {
-          try {
-            if (mode === "login") {
-              const profile = await api.tasteProfile();
-              const hasProfile =
-                Boolean(
-                  profile.quiz_answers &&
-                  Object.keys(profile.quiz_answers).length
-                ) || profile.liked_ids.length > 0;
-              if (hasProfile) {
-                if (quiz) markQuizProfileSaved(authenticatedUser.id);
-                if (start) markStartProfileSaved(authenticatedUser.id);
-                showToast("Your saved profile was kept", "info");
-              } else if (needsProfileSave) {
-                await api.saveTasteProfile(localProfile);
-                if (quiz) markQuizProfileSaved(authenticatedUser.id);
-                if (start) markStartProfileSaved(authenticatedUser.id);
-                showToast("Saved your answers", "success");
-              }
-            } else {
-              await api.saveTasteProfile(localProfile);
-              if (quiz) markQuizProfileSaved(authenticatedUser.id);
-              if (start) markStartProfileSaved(authenticatedUser.id);
-              showToast("Saved your answers", "success");
-            }
-          } catch (reason) {
-            showToast(
-              getErrorMessage(reason, "Could not save your profile"),
-              "error"
-            );
-          }
-        })();
+      if ("verification_required" in authenticatedUser) {
+        setSentTo(authenticatedUser.email);
+        return;
       }
+      queryClient.setQueryData(queryKeys.me, authenticatedUser);
+      void saveLocalProfile(authenticatedUser.id, mode === "register");
       nav(next);
       showToast("You’re signed in", "success");
     } catch (e) {
       const message = e instanceof Error ? e.message : "Unable to sign in";
       setError(message);
+      setUnverified(e instanceof ApiError && e.code === "email_unverified");
     } finally {
       setSubmitting(false);
     }
   }
+  if (sentTo)
+    return (
+      <AuthLayout
+        title="Check your email"
+        subtitle={`We sent a link to ${sentTo}. Open it to finish creating your account.`}
+      >
+        <p className="auth-notice">
+          No email after a few minutes? Check your spam folder, or send it
+          again.
+        </p>
+        <ResendLink email={sentTo} />
+        <p className="auth-switch">
+          Wrong address?{" "}
+          <button
+            className="text-button"
+            onClick={() => setSentTo("")}
+            type="button"
+          >
+            Use another one
+          </button>
+        </p>
+      </AuthLayout>
+    );
   const isLogin = mode === "login";
   return (
     <AuthLayout
@@ -175,6 +154,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
           )}
         </div>
         <AuthError message={error} />
+        {unverified && <ResendLink email={email} />}
         <button disabled={submitting} type="submit">
           {submitting
             ? isLogin

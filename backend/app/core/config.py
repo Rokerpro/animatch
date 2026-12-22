@@ -1,5 +1,6 @@
 import logging
 import sys
+from datetime import UTC, datetime
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -96,6 +97,12 @@ class Settings(BaseSettings):
     SMTP_STARTTLS: bool = True
     PASSWORD_RESET_TTL_MINUTES: int = 60
     EMAIL_VERIFY_TTL_HOURS: int = 48
+    # Date from which accounts must confirm their email to sign in, for example
+    # 2027-01-31. Empty turns the requirement off. Unconfirmed accounts created on or
+    # after it are deleted after UNVERIFIED_ACCOUNT_DAYS; older ones never are.
+    # Only set it once confirmation emails are known to arrive.
+    EMAIL_VERIFICATION_REQUIRED_SINCE: datetime | None = None
+    UNVERIFIED_ACCOUNT_DAYS: int = 7
 
     # Gemini LLM
     GEMINI_API_KEY: str = ""
@@ -190,6 +197,21 @@ class Settings(BaseSettings):
 
     REC_START_METHOD: str = "A"
     REC_START_LIKED_WEIGHT: float = 0.7
+
+    @field_validator("EMAIL_VERIFICATION_REQUIRED_SINCE", mode="before")
+    @classmethod
+    def empty_date_is_off(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("EMAIL_VERIFICATION_REQUIRED_SINCE")
+    @classmethod
+    def date_is_utc(cls, value: datetime | None) -> datetime | None:
+        return value.replace(tzinfo=UTC) if value and value.tzinfo is None else value
+
+    @property
+    def email_verification_required(self) -> bool:
+        since = self.EMAIL_VERIFICATION_REQUIRED_SINCE
+        return since is not None and datetime.now(UTC) >= since
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":

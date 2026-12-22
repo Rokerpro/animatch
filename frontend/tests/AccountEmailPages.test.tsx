@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../src/api/client";
 import { useAuth } from "../src/auth/useAuth";
+import { ToastProvider } from "../src/components/ToastProvider";
+import { LoginPage, RegisterPage } from "../src/pages/AuthPages";
 import {
   ForgotPasswordPage,
   ResetPasswordPage,
@@ -21,7 +23,9 @@ function renderAt(path: string, element: React.ReactNode) {
   client.setQueryData(["me"], { id: 7 });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }
@@ -80,7 +84,7 @@ describe("account email pages", () => {
   it("confirms an email only after a click", async () => {
     const verify = vi
       .spyOn(api, "verifyEmail")
-      .mockResolvedValue({ message: "ok" });
+      .mockResolvedValue({ message: "ok", user: null });
     renderAt("/verify-email?token=abc", <VerifyEmailPage />);
     expect(verify).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
@@ -95,5 +99,68 @@ describe("account email pages", () => {
     renderAt("/verify-email?token=old", <VerifyEmailPage />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("expired");
+  });
+
+  it("signs in after confirming when the server returns a user", async () => {
+    vi.spyOn(api, "verifyEmail").mockResolvedValue({
+      message: "ok",
+      user: {
+        id: 9,
+        email: "a@example.com",
+        display_name: "A",
+        show_mature: false,
+        created_at: "2026-01-01",
+      },
+    });
+    renderAt("/verify-email?token=abc", <VerifyEmailPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    await screen.findByText("Email confirmed");
+    expect(client.getQueryData(["me"])).toMatchObject({ id: 9 });
+  });
+
+  it("asks a new user to check their email instead of signing in", async () => {
+    vi.spyOn(api, "providers").mockResolvedValue({ google: false });
+    vi.spyOn(api, "register").mockResolvedValue({
+      verification_required: true,
+      email: "a@example.com",
+    });
+    const resend = vi
+      .spyOn(api, "requestVerification")
+      .mockResolvedValue({ message: "A new link was sent." });
+    renderAt("/register", <RegisterPage />);
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "a@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "long-enough-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Check your email")).toBeInTheDocument();
+    expect(client.getQueryData(["me"])).toEqual({ id: 7 });
+    fireEvent.click(screen.getByRole("button", { name: "Send a new link" }));
+    expect(await screen.findByText("A new link was sent.")).toBeInTheDocument();
+    expect(resend).toHaveBeenCalledWith("a@example.com");
+  });
+
+  it("offers a new link when sign-in needs a confirmed email", async () => {
+    vi.spyOn(api, "providers").mockResolvedValue({ google: false });
+    vi.spyOn(api, "login").mockRejectedValue(
+      new ApiError("Confirm your email first.", 403, "email_unverified")
+    );
+    renderAt("/login", <LoginPage />);
+    expect(
+      screen.queryByRole("button", { name: "Send a new link" })
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "a@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "long-enough-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(
+      await screen.findByRole("button", { name: "Send a new link" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Confirm your email");
   });
 });

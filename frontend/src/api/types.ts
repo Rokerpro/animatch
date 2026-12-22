@@ -152,6 +152,10 @@ export interface SavedCard {
   card: TasteCardData | null;
   compat: CompatData | null;
 }
+export interface VerificationRequired {
+  verification_required: true;
+  email: string;
+}
 export interface AuthProvidersResponse {
   google: boolean;
 }
