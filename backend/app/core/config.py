@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     NL_MAX_CHARS: int = 300
     NL_TIMEOUT_SECONDS: float = 10.0
-    NL_DAILY_LIMIT: int = 20
+    NL_WEEKLY_LIMIT: int = 3
 
     # MyAnimeList API client ID for importing a public list by username.
     MAL_CLIENT_ID: str = ""
@@ -112,6 +112,23 @@ class Settings(BaseSettings):
 
     # Minutes between checks for a re-synced catalog; 0 disables the refresher.
     INDEX_REFRESH_MINUTES: int = 0
+
+    # Interaction log for training future models (see app/services/rec_events.py).
+    REC_EVENTS_ENABLED: bool = True
+    REC_EVENTS_RETENTION_DAYS: int = 365
+    # Bump whenever ranking logic changes, so logged impressions say what produced them.
+    REC_ENGINE_VERSION: str = "heuristic-v1"
+    # Key for pseudonymous user ids in training exports. Falls back to
+    # JWT_SECRET_KEY when empty, which ties export ids to that secret.
+    REC_EXPORT_SALT: str = ""
+    # Optional external scoring service for similar titles. Empty disables it;
+    # any failure falls back to the built-in ranking.
+    REC_ML_URL: str = ""
+    REC_ML_TOKEN: str = ""
+    REC_ML_TIMEOUT_SECONDS: float = 0.3
+    REC_ML_COOLDOWN_SECONDS: float = 30.0
+    # How many of its top "for you" candidates the engine asks the service to rank.
+    REC_ML_RANK_POOL: int = 300
 
     # Recommendation Engine
     REC_GENRE_DIM_WEIGHT: float = 3.0

@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column("google_sub", sa.String(length=255), nullable=True),
         sa.Column("display_name", sa.String(length=100), nullable=False),
         sa.Column(
-            "show_mature", sa.Boolean(), nullable=False, server_default=sa.text("0")
+            "show_mature", sa.Boolean(), nullable=False, server_default=sa.false()
         ),
         sa.Column("taste_profile", sa.JSON(), nullable=True),
         sa.Column(

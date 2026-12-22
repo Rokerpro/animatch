@@ -10,14 +10,16 @@ Endpoints:
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Annotated, Any
 
 import numpy as np
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user, get_optional_user, verify_csrf
 from app.core.config import settings
@@ -36,6 +38,7 @@ from app.recs.engine import (
     recommend_from_start,
     recommend_similar,
 )
+from app.recs.ml_client import get_ml_scorer
 from app.recs.quiz import build_quiz_vector, get_quiz_questions
 from app.recs.schemas import (
     NaturalLanguageRequest,
@@ -59,13 +62,17 @@ from app.services.natural_language import (
     resolve_seed_title,
     translate_request,
 )
+from app.services.rec_events import action_row, impression_rows, record_events
 
 logger = logging.getLogger(__name__)
 
 # Similar-title results without a taste profile depend only on the request and the
 # index, so they are cached. The index version is part of the key, so a rebuilt
 # index never serves stale results.
-_similar_cache: TTLCache[list[RecResult]] = TTLCache(max_entries=512, ttl_seconds=600)
+# Values keep the engine version that produced them, for impression logging.
+_similar_cache: TTLCache[tuple[list[RecResult], str]] = TTLCache(
+    max_entries=512, ttl_seconds=600
+)
 
 router = APIRouter(
     tags=["recommendations"],
@@ -82,8 +89,16 @@ def _error_response(status_code: int, detail: str, code: str) -> JSONResponse:
 
 
 async def _take_natural_language_quota(db: AsyncSession, user_id: int) -> bool:
-    """Increment a user's UTC-day quota; return False once it is exhausted."""
+    """Count a request against the rolling 7-UTC-day quota; False once exhausted."""
     today = datetime.now(UTC).date()
+    used = await db.scalar(
+        select(func.coalesce(func.sum(NaturalLanguageUsage.request_count), 0)).where(
+            NaturalLanguageUsage.user_id == user_id,
+            NaturalLanguageUsage.usage_date > today - timedelta(days=7),
+        )
+    )
+    if used >= settings.NL_WEEKLY_LIMIT:
+        return False
     row = await db.scalar(
         select(NaturalLanguageUsage).where(
             NaturalLanguageUsage.user_id == user_id,
@@ -91,8 +106,6 @@ async def _take_natural_language_quota(db: AsyncSession, user_id: int) -> bool:
         )
     )
     if row is not None:
-        if row.request_count >= settings.NL_DAILY_LIMIT:
-            return False
         row.request_count += 1
     else:
         row = NaturalLanguageUsage(user_id=user_id, usage_date=today, request_count=1)
@@ -141,8 +154,8 @@ async def post_recommendation_request(
     if not await _take_natural_language_quota(db, current_user.id):
         return _error_response(
             429,
-            "Daily natural-language request limit reached. Try again tomorrow.",
-            "natural_language_daily_limit",
+            "Weekly natural-language request limit reached. Try again later this week.",
+            "natural_language_weekly_limit",
         )
     try:
         translated = await translate_request(
@@ -212,6 +225,9 @@ async def post_recommendation_request(
         n=min(n, settings.REC_MAX_N),
         include_mature=effective_mature,
         index=index,
+    )
+    await record_events(
+        db, impression_rows(current_user.id, "ask", (r.id for r in results))
     )
     return NaturalLanguageResponse(
         results=results,
@@ -291,7 +307,10 @@ async def post_new_recommendations(
         for pos, name in enumerate(index.all_tags):
             novelty_weights[f"tag:{name}"] = float(taste_vec[index.tag_start + pos])
 
-    results = recommend_from_quiz(
+    # The discovery ranker learned from lists, so it only runs with a profile signal.
+    scorer = get_ml_scorer() if has_profile_signal else None
+    run = partial(
+        recommend_from_quiz,
         answers=payload.quiz_answers,
         n=min(n, settings.REC_MAX_N),
         include_mature=include_mature or current_user.show_mature,
@@ -302,6 +321,19 @@ async def post_new_recommendations(
         novelty_weights=novelty_weights if has_profile_signal else None,
         novelty_weight=settings.REC_NEW_NOVELTY_WEIGHT if has_profile_signal else 0.0,
         novelty_reasons=has_profile_signal,
+        ml_ranker=scorer.rank_new if scorer else None,
+        user_items=user_items,
+    )
+    # The ranker makes a blocking HTTP call, so keep it off the event loop.
+    results = await run_in_threadpool(run) if scorer else run()
+    await record_events(
+        db,
+        impression_rows(
+            current_user.id,
+            "new",
+            (r.id for r in results),
+            engine_version=scorer.engine_version() if scorer else None,
+        ),
     )
     return NewRecommendationsResponse(
         results=results,
@@ -403,6 +435,9 @@ async def post_quiz_recommendations(
         current_user.taste_profile = taste_prof
         await db.commit()
         stored = True
+        await record_events(
+            db, impression_rows(current_user.id, "quiz", (r.id for r in results))
+        )
 
     return QuizResponse(results=results, quizVecStored=stored)
 
@@ -410,6 +445,7 @@ async def post_quiz_recommendations(
 @router.get("/recs/similar/{anime_id}", response_model=list[RecResult])
 async def get_similar_anime(
     anime_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
     n: Annotated[int, Query(ge=1, le=50)] = settings.REC_DEFAULT_N,
     include_mature: Annotated[bool, Query(alias="includeMature")] = False,
     current_user: Annotated[User | None, Depends(get_optional_user)] = None,
@@ -452,26 +488,49 @@ async def get_similar_anime(
         cache_key = (get_index_version(), anime_id, n, effective_mature)
         cached = _similar_cache.get(cache_key)
         if cached is not None:
-            return cached
+            await _log_similar(db, current_user, *cached)
+            return cached[0]
 
+    scorer = get_ml_scorer()
+    run = partial(
+        recommend_similar,
+        anime_id=anime_id,
+        n=n,
+        include_mature=effective_mature,
+        user_items=user_items,
+        quiz_prior_vec=quiz_prior,
+        index=index,
+        ml_scorer=scorer,
+    )
     try:
-        results = recommend_similar(
-            anime_id=anime_id,
-            n=n,
-            include_mature=effective_mature,
-            user_items=user_items,
-            quiz_prior_vec=quiz_prior,
-            index=index,
-        )
+        # The scorer makes a blocking HTTP call, so keep it off the event loop.
+        results = await run_in_threadpool(run) if scorer else run()
     except MatureSeedError as err:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Anime not found or is restricted content.",
         ) from err
 
+    engine_version = scorer.engine_version() if scorer else settings.REC_ENGINE_VERSION
     if cache_key is not None:
-        _similar_cache.set(cache_key, results)
+        _similar_cache.set(cache_key, (results, engine_version))
+    await _log_similar(db, current_user, results, engine_version)
     return results
+
+
+async def _log_similar(
+    db: AsyncSession, user: User | None, results: list[RecResult], engine_version: str
+) -> None:
+    if user is not None:
+        await record_events(
+            db,
+            impression_rows(
+                user.id,
+                "similar",
+                (r.id for r in results),
+                engine_version=engine_version,
+            ),
+        )
 
 
 @router.get("/recs/me", response_model=list[RecResult])
@@ -567,13 +626,28 @@ async def get_my_recommendations(
     # - Quiz prior blending
     # - Excluding list entries
     # - Salient feature gate
-    return recommend_from_profile(
+    scorer = get_ml_scorer()
+    run = partial(
+        recommend_from_profile,
         user_items=user_items,
         n=n,
         include_mature=effective_mature,
         quiz_prior_vec=quiz_prior,
         index=index,
+        ml_ranker=scorer.rank if scorer else None,
     )
+    # The ranker makes a blocking HTTP call, so keep it off the event loop.
+    results = await run_in_threadpool(run) if scorer else run()
+    await record_events(
+        db,
+        impression_rows(
+            current_user.id,
+            "for_you",
+            (r.id for r in results),
+            engine_version=scorer.engine_version() if scorer else None,
+        ),
+    )
+    return results
 
 
 @router.get("/recs/feedback", response_model=RecFeedbackResponse)
@@ -604,6 +678,9 @@ async def put_rec_feedback(
         db.add(RecFeedback(user_id=current_user.id, anime_id=anime_id))
         await db.commit()
         hidden.add(anime_id)
+        await record_events(
+            db, [action_row(current_user.id, "not_interested", anime_id)]
+        )
     return RecFeedbackResponse(anime_ids=sorted(hidden))
 
 
@@ -615,12 +692,17 @@ async def delete_rec_feedback(
     _: Annotated[None, Depends(verify_csrf)],
 ) -> RecFeedbackResponse:
     """Undo "not interested" for a title. Idempotent."""
-    await db.execute(
+    removed = await db.execute(
         delete(RecFeedback).where(
             RecFeedback.user_id == current_user.id,
             RecFeedback.anime_id == anime_id,
         )
     )
     await db.commit()
+    # Read before logging: a failed event write rolls back and expires current_user.
     ids = await load_hidden_ids(db, current_user.id)
+    if removed.rowcount:
+        await record_events(
+            db, [action_row(current_user.id, "undo_not_interested", anime_id)]
+        )
     return RecFeedbackResponse(anime_ids=sorted(ids))

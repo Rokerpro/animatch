@@ -48,6 +48,7 @@ from app.schemas.user import (
 from app.services.email import send_email_safely
 from app.services.email_tokens import consume_token, issue_token
 from app.services.oauth import GoogleOAuthService, is_google_oauth_configured
+from app.services.rec_events import user_events
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -78,6 +79,15 @@ async def queue_verification_email(
         f"Confirm your email address:\n\n{link}\n\n"
         f"This link expires in {settings.EMAIL_VERIFY_TTL_HOURS} hours.",
     )
+
+
+def require_linkable(user: User, google_email: str) -> None:
+    """Only a proven owner may link Google; anyone can register someone else's email."""
+    if user.email_verified_at is None and user.email != google_email.lower().strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Confirm your email address before connecting a different Google account.",
+        )
 
 
 def set_auth_cookies(
@@ -301,6 +311,8 @@ async def reset_password(
     user.session_version += 1
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)
+        # Whoever linked Google before the address was proven may not be its owner.
+        user.google_sub = None
     await db.commit()
     return {"message": "Password updated. You can now sign in."}
 
@@ -494,6 +506,7 @@ async def export_me(
         "taste_profile": current_user.taste_profile,
         "list": entries,
         "not_interested_anime_ids": list(hidden.scalars().all()),
+        "recommendation_events": await user_events(db, current_user.id),
     }
     return JSONResponse(
         data,
@@ -572,6 +585,7 @@ async def link_google_account(
             detail="This Google account is already linked to another user profile.",
         )
 
+    require_linkable(current_user, user_info["email"])
     current_user.google_sub = sub
     await db.commit()
     await db.refresh(current_user)
@@ -613,6 +627,7 @@ async def google_callback(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="This Google account is already linked to another user profile.",
             )
+        require_linkable(logged_in_user, email)
         logged_in_user.google_sub = sub
         if logged_in_user.email_verified_at is None and logged_in_user.email == email:
             logged_in_user.email_verified_at = datetime.now(UTC)

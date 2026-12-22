@@ -170,7 +170,7 @@ export function TitleAutocomplete({
               const alreadySelected = selectedIds.has(anime.id);
               const metadata = [anime.format, anime.year]
                 .filter((value) => value !== null && value !== undefined)
-                .join(" · ");
+                .join(", ");
               return (
                 <li
                   aria-disabled={alreadySelected}
