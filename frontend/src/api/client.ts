@@ -65,19 +65,15 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     ? error.message
     : fallback;
 }
-// Creating a card reads whole MyAnimeList lists, which can take a while.
-const CARD_TIMEOUT_MS = 60_000;
-async function request<T>(
-  path: string,
-  init: RequestInit = {},
-  timeoutMs = 15_000
-): Promise<T> {
+// A sleeping free host needs up to a minute to answer its first request.
+const REQUEST_TIMEOUT_MS = 75_000;
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, timeoutMs);
+  }, REQUEST_TIMEOUT_MS);
   const forwardAbort = () => controller.abort();
   if (init.signal?.aborted) controller.abort();
   else init.signal?.addEventListener("abort", forwardAbort, { once: true });
@@ -124,7 +120,7 @@ async function request<T>(
   } catch (error) {
     if (timedOut) {
       throw new ApiError(
-        "The server took too long to respond. Check that the backend is running and try again.",
+        "The server took too long to respond. Try again in a minute.",
         0
       );
     }
@@ -270,17 +266,15 @@ export const api = {
     });
   },
   createCard: (username: string) =>
-    request<SavedCard>(
-      "/api/cards",
-      { method: "POST", body: JSON.stringify({ mal_username: username }) },
-      CARD_TIMEOUT_MS
-    ),
+    request<SavedCard>("/api/cards", {
+      method: "POST",
+      body: JSON.stringify({ mal_username: username }),
+    }),
   createCompat: (body: { a: string; b: string }) =>
-    request<SavedCard>(
-      "/api/compat",
-      { method: "POST", body: JSON.stringify(body) },
-      CARD_TIMEOUT_MS
-    ),
+    request<SavedCard>("/api/compat", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   savedCard: (slug: string) =>
     request<SavedCard>(`/api/cards/${encodeURIComponent(slug)}`),
   deleteCard: (slug: string) =>
