@@ -7,6 +7,11 @@ import { BrowsePage } from "./pages/BrowsePage";
 import { AnimeDetailPage } from "./pages/AnimeDetailPage";
 import { SimilarAnimePage } from "./pages/SimilarAnimePage";
 import { LoginPage, RegisterPage, SettingsPage } from "./pages/AuthPages";
+import {
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  VerifyEmailPage,
+} from "./pages/AccountEmailPages";
 import { LandingPage, QuizPage, ResultsPage } from "./pages/QuizPages";
 import { ForYouPage } from "./pages/ForYouPage";
 import { ListPage } from "./pages/ListPage";
@@ -64,6 +69,9 @@ export function App() {
             <Route path="/similar/:id" element={<SimilarAnimePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/for-you" element={<ForYouPage />} />
             <Route path="/list" element={<ListPage />} />

@@ -119,6 +119,25 @@
   margin: 0;
 }
 
+.auth-notice {
+  margin: 28px 0 0;
+}
+
+.auth-forgot {
+  margin: 0;
+  font-size: 14px;
+}
+
+.auth-forgot a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-forgot a:hover {
+  color: var(--paper);
+}
+
 .auth-switch {
   margin: 28px 0 0;
   color: var(--muted);

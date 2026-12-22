@@ -273,6 +273,28 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  forgotPassword: (email: string) =>
+    request<{ message: string }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, password: string) =>
+    request<{ message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
+  verifyEmail: (token: string) =>
+    request<{ message: string }>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  resendVerification: async () => {
+    const csrf = await api.csrf();
+    return request<{ message: string }>("/api/auth/resend-verification", {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrf.csrf_token },
+    });
+  },
   logout: async () => {
     const csrf = await api.csrf();
     return request<Record<string, string>>("/api/auth/logout", {

@@ -114,6 +114,7 @@ export interface UserResponse {
   show_mature: boolean;
   taste_profile?: Record<string, unknown> | null;
   created_at: string;
+  email_verified_at?: string | null;
 }
 export interface AuthProvidersResponse {
   google: boolean;
