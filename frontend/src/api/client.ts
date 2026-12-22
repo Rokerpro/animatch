@@ -318,13 +318,10 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
   verifyEmail: (token: string) =>
-    request<{ message: string; user: UserResponse | null }>(
-      "/api/auth/verify-email",
-      {
-        method: "POST",
-        body: JSON.stringify({ token }),
-      }
-    ),
+    request<{ message: string }>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
   resendVerification: async () => {
     const csrf = await api.csrf();
     return request<{ message: string }>("/api/auth/resend-verification", {

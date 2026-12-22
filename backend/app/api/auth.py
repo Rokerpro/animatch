@@ -46,7 +46,6 @@ from app.schemas.user import (
     UserUpdateRequest,
     VerificationRequiredResponse,
     VerifyEmailRequest,
-    VerifyEmailResponse,
 )
 from app.services.email import send_email_safely
 from app.services.email_tokens import consume_token, issue_token
@@ -363,18 +362,15 @@ async def reset_password(
     return {"message": "Password updated. You can now sign in."}
 
 
-@router.post("/verify-email", response_model=VerifyEmailResponse)
+@router.post("/verify-email")
 async def verify_email(
     payload: VerifyEmailRequest,
     request: Request,
-    response: Response,
-    current_user: Annotated[User | None, Depends(get_optional_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> VerifyEmailResponse:
+) -> dict[str, str]:
     """Confirm an email address using a verification token.
 
-    When confirming is required it also signs the user in, but never replaces an
-    existing session: a link from someone else must not switch accounts.
+    Never signs anyone in: a link someone else sent must not open their account.
     """
     client_ip = get_client_ip(request)
     auth_rate_limiter.check_rate_limit(ip=client_ip)
@@ -389,12 +385,7 @@ async def verify_email(
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)
     await db.commit()
-    if not settings.email_verification_required or current_user is not None:
-        return VerifyEmailResponse(message="Email verified.")
-    set_auth_cookies(response, user.id, user.email, user.session_version)
-    return VerifyEmailResponse(
-        message="Email verified.", user=UserResponse.model_validate(user)
-    )
+    return {"message": "Email verified."}
 
 
 @router.post("/request-verification")

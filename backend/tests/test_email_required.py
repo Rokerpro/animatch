@@ -64,21 +64,12 @@ async def test_sign_up_waits_for_confirmation(client, outbox):
     confirmed = await client.post(
         "/api/auth/verify-email", json={"token": outbox[0][1]}
     )
-    assert confirmed.json()["user"]["email"] == "new@example.com"
-    assert (await me(client))["email"] == "new@example.com"
-    client.cookies.clear()
+    assert confirmed.status_code == 200
+    assert "set-cookie" not in confirmed.headers
+    assert await me(client) is None
     login = await client.post("/api/auth/login", json=creds("new@example.com"))
     assert login.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_confirming_never_switches_a_signed_in_account(client, outbox):
-    await client.post("/api/auth/register", json=creds("first@example.com"))
-    await client.post("/api/auth/verify-email", json={"token": outbox[0][1]})
-    await client.post("/api/auth/register", json=creds("second@example.com"))
-    second = await client.post("/api/auth/verify-email", json={"token": outbox[1][1]})
-    assert second.json()["user"] is None
-    assert (await me(client))["email"] == "first@example.com"
+    assert (await me(client))["email"] == "new@example.com"
 
 
 @pytest.mark.asyncio

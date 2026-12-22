@@ -894,51 +894,17 @@
           "auth"
         ],
         "summary": "Verify Email",
-        "description": "Confirm an email address using a verification token.\n\nWhen confirming is required it also signs the user in, but never replaces an\nexisting session: a link from someone else must not switch accounts.",
+        "description": "Confirm an email address using a verification token.\n\nNever signs anyone in: a link someone else sent must not open their account.",
         "operationId": "verify_email_api_auth_verify_email_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "access_token",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Access Token"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VerifyEmailRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -946,7 +912,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifyEmailResponse"
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Verify Email Api Auth Verify Email Post"
                 }
               }
             }
@@ -6348,30 +6318,6 @@
         ],
         "title": "VerifyEmailRequest",
         "description": "Schema for confirming an email address."
-      },
-      "VerifyEmailResponse": {
-        "properties": {
-          "message": {
-            "type": "string",
-            "title": "Message"
-          },
-          "user": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "message"
-        ],
-        "title": "VerifyEmailResponse",
-        "description": "The user is set when confirming also signed them in."
       }
     }
   }
