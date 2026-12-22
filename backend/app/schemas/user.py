@@ -85,13 +85,6 @@ class VerificationRequiredResponse(BaseModel):
     email: str
 
 
-class VerifyEmailResponse(BaseModel):
-    """The user is set when confirming also signed them in."""
-
-    message: str
-    user: UserResponse | None = None
-
-
 class AuthProvidersResponse(BaseModel):
     """Schema indicating which external auth providers are configured."""
 

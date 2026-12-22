@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, getErrorMessage } from "../api/client";
 import { queryKeys } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
-import { useSaveLocalProfile } from "../auth/useSaveLocalProfile";
 import { AuthError, AuthLayout } from "../components/AuthLayout";
 
 /** Runs one request at a time and keeps its error and done state. */
@@ -169,8 +168,6 @@ export function ResetPasswordPage() {
 export function VerifyEmailPage() {
   const token = useSearchParams()[0].get("token") ?? "";
   const { user, refresh } = useAuth();
-  const queryClient = useQueryClient();
-  const saveLocalProfile = useSaveLocalProfile();
   const { submitting, error, done, run } = useSubmit(
     "Could not confirm your email"
   );
@@ -178,7 +175,11 @@ export function VerifyEmailPage() {
     return (
       <AuthLayout
         title="Email confirmed"
-        subtitle="Thanks, your address is confirmed."
+        subtitle={
+          user
+            ? "Thanks, your address is confirmed."
+            : "Thanks. You can sign in now."
+        }
       >
         <p className="auth-notice">
           <Link className="primary-action" to={user ? "/browse" : "/login"}>
@@ -204,11 +205,7 @@ export function VerifyEmailPage() {
             disabled={submitting}
             onClick={() =>
               void run(async () => {
-                const verified = await api.verifyEmail(token);
-                if (verified.user) {
-                  queryClient.setQueryData(queryKeys.me, verified.user);
-                  void saveLocalProfile(verified.user.id, false);
-                }
+                await api.verifyEmail(token);
                 await refresh();
               })
             }

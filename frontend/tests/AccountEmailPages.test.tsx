@@ -84,11 +84,12 @@ describe("account email pages", () => {
   it("confirms an email only after a click", async () => {
     const verify = vi
       .spyOn(api, "verifyEmail")
-      .mockResolvedValue({ message: "ok", user: null });
+      .mockResolvedValue({ message: "ok" });
     renderAt("/verify-email?token=abc", <VerifyEmailPage />);
     expect(verify).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
     expect(await screen.findByText("Email confirmed")).toBeInTheDocument();
+    expect(screen.getByText(/You can sign in now/)).toBeInTheDocument();
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
@@ -99,23 +100,6 @@ describe("account email pages", () => {
     renderAt("/verify-email?token=old", <VerifyEmailPage />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("expired");
-  });
-
-  it("signs in after confirming when the server returns a user", async () => {
-    vi.spyOn(api, "verifyEmail").mockResolvedValue({
-      message: "ok",
-      user: {
-        id: 9,
-        email: "a@example.com",
-        display_name: "A",
-        show_mature: false,
-        created_at: "2026-01-01",
-      },
-    });
-    renderAt("/verify-email?token=abc", <VerifyEmailPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
-    await screen.findByText("Email confirmed");
-    expect(client.getQueryData(["me"])).toMatchObject({ id: 9 });
   });
 
   it("asks a new user to check their email instead of signing in", async () => {
