@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
@@ -233,3 +234,49 @@ async def test_password_reset_revokes_existing_sessions(
     )
     assert login.status_code == 200
     assert (await client.get("/api/auth/me")).json()["email"] == "revoke@example.com"
+
+
+@pytest.mark.asyncio
+async def test_unproven_account_cannot_keep_a_foreign_google_link(
+    client: AsyncClient,
+    outbox: list,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Someone registers another person's address, then tries to stay in through Google."""
+    google = AsyncMock(
+        return_value={
+            "sub": "attacker-sub",
+            "email": "attacker@example.com",
+            "email_verified": True,
+            "name": "Attacker",
+        }
+    )
+    monkeypatch.setattr("app.api.auth.is_google_oauth_configured", lambda: True)
+    monkeypatch.setattr("app.api.auth.GoogleOAuthService.verify_id_token", google)
+    monkeypatch.setattr("app.api.auth.GoogleOAuthService.extract_user_info", google)
+    csrf = await register(client, "owner@example.com")
+
+    link = await client.post(
+        "/api/auth/google/link",
+        headers={"X-CSRF-Token": csrf},
+        json={"id_token": "attacker-token"},
+    )
+    assert link.status_code == 400
+    assert (await client.get("/api/auth/google/callback")).status_code == 400
+
+    # A link made before this rule existed is dropped when the owner resets.
+    user = await db_session.scalar(
+        select(User).where(User.email == "owner@example.com")
+    )
+    user.google_sub = "attacker-sub"
+    await db_session.commit()
+    outbox.clear()
+    await client.post("/api/auth/forgot-password", json={"email": "owner@example.com"})
+    reset = await client.post(
+        "/api/auth/reset-password",
+        json={"token": token_from(outbox[0]), "password": "brand_new_password_987"},
+    )
+    assert reset.status_code == 200
+    await db_session.refresh(user)
+    assert user.google_sub is None

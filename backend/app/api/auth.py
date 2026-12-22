@@ -81,6 +81,15 @@ async def queue_verification_email(
     )
 
 
+def require_linkable(user: User, google_email: str) -> None:
+    """Only a proven owner may link Google; anyone can register someone else's email."""
+    if user.email_verified_at is None and user.email != google_email.lower().strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Confirm your email address before connecting a different Google account.",
+        )
+
+
 def set_auth_cookies(
     response: Response, user_id: int, user_email: str, session_version: int = 0
 ) -> str:
@@ -302,6 +311,8 @@ async def reset_password(
     user.session_version += 1
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)
+        # Whoever linked Google before the address was proven may not be its owner.
+        user.google_sub = None
     await db.commit()
     return {"message": "Password updated. You can now sign in."}
 
@@ -574,6 +585,7 @@ async def link_google_account(
             detail="This Google account is already linked to another user profile.",
         )
 
+    require_linkable(current_user, user_info["email"])
     current_user.google_sub = sub
     await db.commit()
     await db.refresh(current_user)
@@ -615,6 +627,7 @@ async def google_callback(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="This Google account is already linked to another user profile.",
             )
+        require_linkable(logged_in_user, email)
         logged_in_user.google_sub = sub
         if logged_in_user.email_verified_at is None and logged_in_user.email == email:
             logged_in_user.email_verified_at = datetime.now(UTC)
