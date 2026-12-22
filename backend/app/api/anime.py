@@ -1,7 +1,6 @@
 """Anime catalog endpoints: search, filter, detail, genres, tags."""
 
 import math
-from contextlib import suppress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -167,13 +166,12 @@ async def list_anime(
 
     query = select(Anime)
 
-    # 1. Search filter via FTS5
+    # 1. Title search
     clean_q = normalize_title_search(q)
     if clean_q:
-        fts_clause = title_search_clause(clean_q)
+        fts_clause = title_search_clause(clean_q, db.get_bind().dialect.name)
         if fts_clause is not None:
-            with suppress(Exception):
-                query = query.where(fts_clause)
+            query = query.where(fts_clause)
         else:
             # Fallback substring if no valid alphanumeric tokens
             ilike_pat = f"%{clean_q}%"

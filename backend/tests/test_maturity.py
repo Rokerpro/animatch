@@ -1,7 +1,7 @@
 """Mature visibility rules for rank-qualified adult tags."""
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
@@ -25,9 +25,12 @@ async def test_maturity_helper_and_sql_clause_share_rank_boundary(
     anime = await db_session.get(Anime, 20)
     for rank, expected in ((59, False), (60, True)):
         await db_session.execute(
-            insert(anime_tags)
-            .values(anime_id=anime.id, tag_id=tag.id, rank=rank, is_spoiler=False)
-            .prefix_with("OR REPLACE")
+            delete(anime_tags).where(anime_tags.c.tag_id == tag.id)
+        )
+        await db_session.execute(
+            insert(anime_tags).values(
+                anime_id=anime.id, tag_id=tag.id, rank=rank, is_spoiler=False
+            )
         )
         await db_session.flush()
         loaded = await db_session.scalar(

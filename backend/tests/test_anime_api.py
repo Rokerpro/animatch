@@ -3,6 +3,7 @@
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.anime import Anime, anime_tags
 
@@ -384,3 +385,21 @@ async def test_anime_filters_endpoint(client: AsyncClient, seeded_catalog: None)
     data_mature = res_mature.json()
     assert "Ecchi" in data_mature["genres"]
     assert "Explicit Violence" in data_mature["tags"]
+
+
+@pytest.mark.asyncio
+async def test_search_ignores_accents_and_needs_whole_words(
+    client: AsyncClient, db_session: AsyncSession
+):
+    db_session.add(Anime(id=900001, title_romaji="Pokémon Tabi", popularity=1))
+    await db_session.commit()
+
+    async def ids(query: str) -> list[int]:
+        response = await client.get("/api/anime", params={"q": query})
+        assert response.status_code == 200
+        return [item["id"] for item in response.json()["items"]]
+
+    for query in ("pokemon", "Pokémon", "poke", "tabi pokemon", "pokemon ta"):
+        assert await ids(query) == [900001], query
+    for query in ("poke tabi", "kemon"):
+        assert await ids(query) == [], query
