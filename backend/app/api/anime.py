@@ -1,7 +1,6 @@
 """Anime catalog endpoints: search, filter, detail, genres, tags."""
 
 import math
-from contextlib import suppress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -115,7 +114,8 @@ def serialize_anime_detail(
 async def list_anime(
     db: Annotated[AsyncSession, Depends(get_db)],
     q: Annotated[
-        str | None, Query(description="Search across title fields and synonyms")
+        str | None,
+        Query(max_length=200, description="Search across title fields and synonyms"),
     ] = None,
     genres: Annotated[
         list[str] | None, Query(description="Must match all selected genres")
@@ -167,13 +167,12 @@ async def list_anime(
 
     query = select(Anime)
 
-    # 1. Search filter via FTS5
+    # 1. Title search
     clean_q = normalize_title_search(q)
     if clean_q:
-        fts_clause = title_search_clause(clean_q)
+        fts_clause = title_search_clause(clean_q, db.get_bind().dialect.name)
         if fts_clause is not None:
-            with suppress(Exception):
-                query = query.where(fts_clause)
+            query = query.where(fts_clause)
         else:
             # Fallback substring if no valid alphanumeric tokens
             ilike_pat = f"%{clean_q}%"

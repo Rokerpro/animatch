@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
 from app.db.init_db import init_db
-from app.db.session import get_db
+from app.db.session import Base, get_db
 from app.main import create_app
 from app.models.anime import Anime
 from app.services.anilist import parse_media_item
@@ -51,7 +52,15 @@ def anilist_page2_data() -> dict[str, Any]:
 
 @pytest.fixture
 async def test_engine() -> AsyncGenerator[AsyncEngine, None]:
-    """In-memory SQLite engine initialized with tables and FTS5 triggers."""
+    """In-memory SQLite, or the empty PostgreSQL database in TEST_DATABASE_URL."""
+    if url := os.environ.get("TEST_DATABASE_URL"):
+        engine = create_async_engine(url)
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+        await init_db(engine)
+        yield engine
+        await engine.dispose()
+        return
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},
