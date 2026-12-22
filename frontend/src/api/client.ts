@@ -64,13 +64,15 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     ? error.message
     : fallback;
 }
+// A sleeping free host needs up to a minute to answer its first request.
+const REQUEST_TIMEOUT_MS = 75_000;
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, 15_000);
+  }, REQUEST_TIMEOUT_MS);
   const forwardAbort = () => controller.abort();
   if (init.signal?.aborted) controller.abort();
   else init.signal?.addEventListener("abort", forwardAbort, { once: true });
@@ -116,7 +118,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch (error) {
     if (timedOut) {
       throw new ApiError(
-        "The server took too long to respond. Check that the backend is running and try again.",
+        "The server took too long to respond. Try again in a minute.",
         0
       );
     }

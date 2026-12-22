@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Routes, Route } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
+import { SlowServerNotice } from "./components/SlowServerNotice";
 import { ToastProvider } from "./components/ToastProvider";
 import { AuthProvider } from "./auth/AuthContext";
 import { BrowsePage } from "./pages/BrowsePage";
@@ -47,6 +48,7 @@ function PageShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <Navbar />
+      <SlowServerNotice />
       <main className="app-main" id="main-content">
         {children}
       </main>

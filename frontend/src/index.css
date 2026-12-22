@@ -2577,3 +2577,14 @@ input[type="radio"] {
     align-items: flex-start;
   }
 }
+
+/* Shown while a sleeping server wakes up. */
+.slow-server p {
+  margin: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
