@@ -6,7 +6,7 @@ Name one anime you love and AniMatch finds shows with the same feel, then tells 
 
 ## The idea
 
-Most recommenders hand you a list and no reason. AniMatch starts from one title you already love, ranks the rest of the catalog by how much it shares with it (genres, tags, themes), and shows the reason next to every result, so you can judge a suggestion yourself instead of trusting it.
+AniMatch starts from one title you already love and ranks the rest of the catalog by how much it shares with it (genres, tags, themes). The reason is shown next to every result, so you can judge a suggestion yourself.
 
 The same engine also works from a short quiz, from your own ratings, or from your MyAnimeList history. An AI layer only turns free text such as "cozy but short" into filters. The ranking itself is plain, inspectable code.
 
@@ -24,15 +24,6 @@ What it does today:
 
 ![Quiz page](docs/screenshots/quiz.png)
 
-## Problems and struggles
-
-- **AniList's rate limit.** AniList allows about 90 requests a minute, so the app can't query it while a user waits. The catalog is synced into the local database by a resumable command, and every page reads from there.
-- **Mature content.** Hiding titles flagged `isAdult` was easy. Titles carrying an adult tag were not: one adult tag at a low rank would hide a harmless show. I added `MATURE_TAG_MIN_RANK` so a tag only counts when it is prominent for that title, and made the server apply the filter everywhere (search, recommendations, the AI box), not just the UI.
-- **Recommendations that look right.** Early rankings were technically similar but felt wrong. Same-studio shows such as Ghibli films did not cluster, and one tag could drag a result off course. I kept notes in `docs/recs-tuning.md` and ran quiz evaluations (`docs/scratch/`) to tune weights.
-- **Importing from MyAnimeList.** MAL and AniList use different ids, so every imported entry has to be matched through AniList's `idMal` field, and unmatched entries are reported back to the user. Public lists come from Jikan, which also rate-limits.
-- **Security details.** CSRF protection had to cover the quiz profile save, and the auth rate limiter must trust `X-Forwarded-For` only from configured proxies, or anyone could dodge the limit by faking the header.
-- **Deploying on free tiers.** Render's free plan has no pre-deploy hook, so migrations run from a start script on every boot. A suspended free Postgres database also left dead pooled connections, so connections are now pinged before use.
-- **The redesign.** I rebuilt every page once with a new look, using each cover's own colour as the accent.
 ## Tech stack
 
 | Layer | What I used |
@@ -85,8 +76,6 @@ make dev
 
 Open http://localhost:5173. The API runs on http://localhost:8000 (health check at `/api/health`). If port 5173 is taken, Vite picks the next free one and prints it.
 
-Run the tests and linters with `make test` and `make lint`.
-
 ### Optional features
 
 - **Natural-language box:** put a key from Google AI Studio in `GEMINI_API_KEY`. The default limit is 3 requests per user per 7 days, set by `NL_WEEKLY_LIMIT`.
@@ -115,8 +104,6 @@ docker compose up --build
 ```
 
 API on http://localhost:8000/api/health, frontend on http://localhost:3000.
-
----
 
 ## Accounts and authentication
 
