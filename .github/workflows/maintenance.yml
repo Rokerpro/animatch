@@ -1,0 +1,68 @@
+name: Maintenance
+
+# Off until the repository variable MAINTENANCE_ENABLED is "true".
+# Setup is in docs/maintenance.md.
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily: backup and old activity cleanup
+    - cron: "47 4 * * 1" # Mondays: catalog sync
+  workflow_dispatch:
+    inputs:
+      job:
+        description: What to run
+        type: choice
+        options: [backup, sync]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-${{ inputs.job || github.event.schedule }}
+
+jobs:
+  backup:
+    if: vars.MAINTENANCE_ENABLED == 'true' && (github.event.schedule == '17 3 * * *' || inputs.job == 'backup')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # pg_dump must not be older than the server.
+    container: postgres:18
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -yqq gpg gpg-agent >/dev/null
+      - run: scripts/backup-db.sh animatch.dump.gpg
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-backup
+          path: animatch.dump.gpg
+          if-no-files-found: error
+          retention-days: 14
+
+  catalog:
+    if: vars.MAINTENANCE_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.job == 'sync')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -q -r requirements.txt
+      - if: github.event.schedule == '17 3 * * *'
+        run: python -m app.cli purge-rec-events
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # AniList currently allows 30 requests a minute.
+      - if: github.event.schedule != '17 3 * * *'
+        run: python -m app.cli sync-catalog --limit 3100 --rate 25 --reset
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

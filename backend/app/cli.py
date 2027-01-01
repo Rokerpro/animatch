@@ -17,6 +17,8 @@ app = typer.Typer(
     name="animatch-cli",
     help="AniMatch Command Line Interface",
     add_completion=False,
+    # Scheduled jobs log in public, and local variables can hold secrets.
+    pretty_exceptions_show_locals=False,
 )
 
 
