@@ -308,6 +308,8 @@ async def test_image_and_share_page(client, catalog, mal, db_session):
     assert "<script>" not in page.text
     assert f"/api/cards/{slug}/image" in page.text
     assert f"url={settings.FRONTEND_URL}/card/{slug}" in page.text
+    for response in (image, page, await client.get(f"/api/cards/{slug}")):
+        assert response.headers["x-robots-tag"] == "noindex"
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,17 @@
+User-agent: *
+# Title pages and card previews load these, so crawlers need them to see content.
+Allow: /api/anime
+Allow: /api/recs/similar/
+Allow: /api/quiz
+Allow: /api/cards/
+Disallow: /api/
+Disallow: /settings
+Disallow: /list
+Disallow: /import
+Disallow: /for-you
+Disallow: /verify-email
+Disallow: /reset-password
+# Shared cards are not blocked here on purpose: crawlers must open them to see
+# the noindex header set in _headers.
+
+Sitemap: https://animatch-dz5.pages.dev/sitemap.xml

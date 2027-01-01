@@ -3,12 +3,13 @@
 import math
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_optional_user
+from app.core.config import settings
 from app.core.text import normalize_title_search
 from app.core.throttle import throttle
 from app.db.session import get_db
@@ -43,6 +44,10 @@ router = APIRouter(
 )
 
 ALLOWED_SORTS = {"popularity", "score", "year", "title"}
+
+# Public pages for search engines. Taste cards and matches name real people, so
+# only the forms that make them belong here, never a result.
+SITEMAP_PAGES = ("/", "/browse", "/quiz", "/card", "/match", "/privacy")
 
 
 def parse_comma_list(values: list[str] | None) -> list[str]:
@@ -321,6 +326,25 @@ async def get_filters(
     tags = list(tag_res.scalars().all())
 
     return FiltersResponse(genres=genres, tags=tags)
+
+
+@router.get("/sitemap.xml", include_in_schema=False)
+async def sitemap(db: Annotated[AsyncSession, Depends(get_db)]) -> Response:
+    """Public pages and every non-mature title page; the site serves it at /sitemap.xml."""
+    # shortcut: one file holds 50,000 URLs, split it if the catalog gets near that.
+    ids = await db.scalars(
+        select(Anime.id).where(~mature_anime_clause()).order_by(Anime.id)
+    )
+    site = settings.FRONTEND_URL.rstrip("/")
+    paths = [*SITEMAP_PAGES, *(f"/anime/{anime_id}" for anime_id in ids)]
+    urls = "\n".join(f"<url><loc>{site}{path}</loc></url>" for path in paths)
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{urls}\n</urlset>\n",
+        media_type="application/xml",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
 
 
 @router.get("/genres", response_model=list[str])
