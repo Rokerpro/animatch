@@ -56,6 +56,7 @@ import math
 import random
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import zip_longest
 from typing import Any
 
 import numpy as np
@@ -838,8 +839,13 @@ def recommend_from_start(
     include_mature: bool = False,
     method: str | None = None,
     index: VectorIndex | None = None,
+    match_all: bool = False,
 ) -> list[RecResult]:
-    """Recommend from a quiz, liked title seeds, or both (A/B seed scoring)."""
+    """Recommend from a quiz, liked title seeds, or both (A/B seed scoring).
+
+    With match_all, every result shares salient features with each liked title and
+    ranks by its weaker fit, so a close match to one title cannot carry it.
+    """
     if index is None:
         index = get_index()
     quiz_vec = None
@@ -875,7 +881,7 @@ def recommend_from_start(
                 )
                 if len(salient) >= settings.REC_MIN_SALIENT_FEATURES:
                     matches.append((float(index.matrix[idx] @ seed_vec), seed, salient))
-            if matches:
+            if len(matches) >= (len(seed_records) if match_all else 1):
                 seed_matches_by_candidate[idx] = matches
                 return True
             return False
@@ -922,7 +928,9 @@ def recommend_from_start(
     )
     variant = (method or settings.REC_START_METHOD).upper()
     if len(scores_by_seed):
-        if variant == "A":
+        if match_all:
+            liked_scores = scores_by_seed.min(axis=0)
+        elif variant == "A":
             liked_vec = np.mean(seed_vecs, axis=0)
             norm = float(np.linalg.norm(liked_vec))
             if norm:
@@ -973,9 +981,13 @@ def recommend_from_start(
             seed_matches = seed_matches_by_candidate[idx]
             seed_matches.sort(key=lambda match: (-match[0], match[1].id))
             matched = seed_matches[:2]
+            # Alternate between the titles, so a short preview covers both of them.
             shared = list(
                 dict.fromkeys(
-                    feature for _, _, features in matched for feature in features
+                    feature
+                    for pair in zip_longest(*(features for _, _, features in matched))
+                    for feature in pair
+                    if feature is not None
                 )
             )
             reason = (

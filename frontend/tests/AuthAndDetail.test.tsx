@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   useAnimeDetail: vi.fn(),
   useSimilar: vi.fn(),
+  useBlend: vi.fn(),
   useSeasons: vi.fn(),
   useListStatuses: vi.fn(),
   useAuth: vi.fn(),
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/api/hooks", () => ({
   useAnimeDetail: mocks.useAnimeDetail,
   useSimilar: mocks.useSimilar,
+  useBlend: mocks.useBlend,
   useSeasons: mocks.useSeasons,
   useListStatuses: mocks.useListStatuses,
   useProviders: mocks.useProviders,
@@ -48,6 +50,7 @@ describe("auth and detail states", () => {
     mocks.useProviders.mockReturnValue({ data: { google: false } });
     mocks.useMe.mockReturnValue({ data: undefined });
     mocks.useSeasons.mockReturnValue({ data: undefined });
+    mocks.useBlend.mockReturnValue({ isLoading: false });
   });
   it("shows the exact detail 404 message", () => {
     mocks.useAnimeDetail.mockReturnValue({

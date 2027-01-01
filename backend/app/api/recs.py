@@ -353,6 +353,8 @@ async def post_recs_start(payload: RecStartRequest) -> list[RecResult]:
         raise HTTPException(422, "liked_ids may contain at most 5 titles.")
     if len(set(liked_ids)) != len(liked_ids):
         raise HTTPException(422, "liked_ids must not contain duplicates.")
+    if payload.match_all and len(liked_ids) < 2:
+        raise HTTPException(422, "match_all needs at least 2 liked titles.")
     index = get_index()
     seeds = [index.get(aid) for aid in liked_ids]
     if any(seed is None for seed in seeds):
@@ -362,11 +364,12 @@ async def post_recs_start(payload: RecStartRequest) -> list[RecResult]:
         and not payload.include_mature
     ):
         raise HTTPException(404, "Anime not found or is restricted content.")
-    if not payload.quiz_answers and len(liked_ids) < 3:
+    seeds_only = not payload.quiz_answers and not payload.match_all
+    if seeds_only and len(liked_ids) < 3:
         raise HTTPException(
             422, "At least 3 liked titles from 3 different franchises are required."
         )
-    if not payload.quiz_answers:
+    if seeds_only:
         franchise_keys = [
             seed.franchise_id if seed.franchise_id is not None else ("title", seed.id)
             for seed in seeds
@@ -385,6 +388,7 @@ async def post_recs_start(payload: RecStartRequest) -> list[RecResult]:
         n=payload.limit,
         include_mature=payload.include_mature,
         index=index,
+        match_all=payload.match_all,
     )
 
 

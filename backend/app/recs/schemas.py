@@ -143,6 +143,10 @@ class FeaturesResponse(BaseModel):
 class RecStartRequest(BaseModel):
     quiz_answers: dict[str, str] | None = None
     liked_ids: list[int] | None = Field(default=None, max_length=5)
+    match_all: bool = Field(
+        default=False,
+        description="Only return titles that fit every liked title; needs at least 2.",
+    )
     include_mature: bool = False
     limit: int = Field(default=20, ge=1, le=40)
 

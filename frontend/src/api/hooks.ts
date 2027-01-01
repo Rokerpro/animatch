@@ -10,6 +10,7 @@ export const queryKeys = {
   filters: (mature: boolean) => ["filters", mature] as const,
   detail: (id: number, mature: boolean) => ["detail", id, mature] as const,
   similar: (id: number, mature: boolean) => ["similar", id, mature] as const,
+  blend: (ids: number[], mature: boolean) => ["blend", ids, mature] as const,
   seasons: (id: number, mature: boolean) => ["seasons", id, mature] as const,
   me: ["me"] as const,
   providers: ["providers"] as const,
@@ -35,10 +36,18 @@ export const useAnimeDetail = (id: number, mature: boolean, enabled = true) =>
     queryFn: () => api.detail(id, mature),
     enabled,
   });
-export const useSimilar = (id: number, mature: boolean) =>
+export const useSimilar = (id: number, mature: boolean, enabled = true) =>
   useQuery({
     queryKey: queryKeys.similar(id, mature),
     queryFn: () => api.similar(id, mature),
+    enabled,
+  });
+/** Recommendations that fit every one of the given titles. */
+export const useBlend = (ids: number[], mature: boolean, enabled: boolean) =>
+  useQuery({
+    queryKey: queryKeys.blend(ids, mature),
+    queryFn: () => api.startRecommendations(ids, mature, true),
+    enabled,
   });
 export const useSeasons = (id: number, mature: boolean) =>
   useQuery({
