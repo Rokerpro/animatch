@@ -139,13 +139,16 @@ export function useListMutation() {
         showToast("Removed from My list", "success");
       else showToast("My list updated", "success");
     },
-    onSettled: () =>
-      Promise.all([
+    onSettled: () => {
+      // Not awaited: it may wait on AniList, and the control stays busy until then.
+      void queryClient.invalidateQueries({ queryKey: ["list-upcoming"] });
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: ["list-statuses"] }),
         queryClient.invalidateQueries({ queryKey: ["list"] }),
         queryClient.invalidateQueries({ queryKey: ["list-stats"] }),
         queryClient.invalidateQueries({ queryKey: ["my-recommendations"] }),
-      ]),
+      ]);
+    },
   });
 }
 

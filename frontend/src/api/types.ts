@@ -238,6 +238,11 @@ export interface ListAnimeStatus {
 export interface ListStatusesResponse {
   items: ListAnimeStatus[];
 }
+export interface UpcomingEpisode {
+  animeId: number;
+  episode: number;
+  airingAt: string;
+}
 export interface ListParams {
   q?: string;
   status?: ListStatus;

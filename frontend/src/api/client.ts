@@ -29,6 +29,7 @@ import type {
   MALImportResponse,
   NewRecommendationsRequest,
   NewRecommendationsResponse,
+  UpcomingEpisode,
 } from "./types";
 
 export function normalizeApiBaseUrl(configuredBase: string | undefined) {
@@ -231,6 +232,10 @@ export const api = {
   listStats: (includeMature: boolean) =>
     request<ListStatsResponse>(
       `/api/list/stats?includeMature=${includeMature}`
+    ),
+  upcomingEpisodes: (includeMature: boolean) =>
+    request<UpcomingEpisode[]>(
+      `/api/list/upcoming?includeMature=${includeMature}`
     ),
   listStatuses: (ids: number[], includeMature: boolean) =>
     request<ListStatusesResponse>(

@@ -288,6 +288,11 @@
   font-size: 14px;
 }
 
+.my-list-next {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
 .my-list-label,
 .list-progress-copy > span:first-child {
   color: var(--muted);

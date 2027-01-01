@@ -8,7 +8,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { ApiError, api, getErrorMessage } from "../api/client";
-import { useList, useListStats } from "../api/hooks";
+import { useList, useListStats, useUpcomingEpisodes } from "../api/hooks";
 import type { ListSort, ListStatus } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { safeNextPath } from "../auth/nextPath";
@@ -24,7 +24,7 @@ import { PosterImage } from "../components/PosterImage";
 import { ErrorState, PosterSkeleton } from "../components/RequestStates";
 import { PageTitle } from "../components/PageTitle";
 import { SearchInput } from "../components/SearchInput";
-import { cardMeta } from "../components/formatMeta";
+import { cardMeta, upcomingText } from "../components/formatMeta";
 import "../styles/list.css";
 
 const tabs: { value: ListStatus | "all"; label: string }[] = [
@@ -65,6 +65,12 @@ export function ListPage() {
     Boolean(user) && !authLoading
   );
   const stats = useListStats(mature, Boolean(user) && !authLoading);
+  const upcoming = useUpcomingEpisodes(mature, Boolean(user) && !authLoading);
+  const nextEpisode = new Map(
+    upcoming.data
+      ?.filter((item) => Date.parse(item.airingAt) > Date.now())
+      .map((item) => [item.animeId, upcomingText(item.episode, item.airingAt)])
+  );
   const nextPath = safeNextPath(
     `${location.pathname}${location.search}`,
     "/list"
@@ -294,6 +300,12 @@ export function ListPage() {
                     <p className="my-list-meta">
                       {cardMeta(entry.anime, true)}
                     </p>
+                    {entry.status === "watching" &&
+                      nextEpisode.has(entry.animeId) && (
+                        <p className="my-list-next">
+                          {nextEpisode.get(entry.animeId)}
+                        </p>
+                      )}
                   </div>
                   <div className="my-list-progress">
                     {entry.status !== "planning" && (
