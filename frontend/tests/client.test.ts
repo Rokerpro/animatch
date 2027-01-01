@@ -203,6 +203,31 @@ describe("API client", () => {
       "Content-Type": "application/octet-stream",
     });
   });
+  it("sends the list site with every username request", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(
+        async () => new Response(JSON.stringify({ csrf_token: "c" }))
+      );
+    const card = { username: "alice", service: "anilist" } as const;
+    const compat = {
+      a: "alice",
+      b: "bob",
+      a_service: "anilist",
+      b_service: "mal",
+    } as const;
+    await api.importMALUsername("alice", "anilist", true);
+    await api.createCard(card);
+    await api.createCompat(compat);
+    const posts = fetch.mock.calls.filter(([, init]) => init?.body);
+    expect(
+      posts.map(([url, init]) => [url, JSON.parse(String(init?.body))])
+    ).toEqual([
+      ["/api/list/import/username?dry_run=true", card],
+      ["/api/cards", card],
+      ["/api/compat", compat],
+    ]);
+  });
   it("posts only quiz_answers to Find something new with a CSRF header", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")

@@ -186,7 +186,7 @@ describe("Find something new", () => {
       await screen.findByText(/Your list is still empty/)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Import from MyAnimeList" })
+      screen.getByRole("link", { name: "Import your list" })
     ).toHaveAttribute("href", "/import");
     expect(
       screen.getByRole("link", { name: "browse the catalog" })

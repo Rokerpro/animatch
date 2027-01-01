@@ -85,7 +85,7 @@ beforeEach(() => {
   ]);
 });
 
-describe("MyAnimeList import", () => {
+describe("list import", () => {
   it("redirects guests to login with the import destination", async () => {
     vi.mocked(useAuth).mockReturnValue({
       user: null,
@@ -179,7 +179,7 @@ describe("MyAnimeList import", () => {
     });
     renderPage(undefined, "/quiz");
     fireEvent.click(
-      await screen.findByRole("button", { name: "Import a file" })
+      await screen.findByRole("button", { name: "Import your list" })
     );
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -202,18 +202,22 @@ describe("MyAnimeList import", () => {
     fireEvent.change(input, { target: { value: "bad name!" } });
     fireEvent.click(screen.getByRole("button", { name: "Find list" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter a MyAnimeList username"
+      "Enter your MyAnimeList username"
     );
     expect(api.importMALUsername).not.toHaveBeenCalled();
 
     fireEvent.change(input, { target: { value: "  someone  " } });
     fireEvent.click(screen.getByRole("button", { name: "Find list" }));
     expect(await screen.findByText("Unknown Show")).toBeInTheDocument();
-    expect(api.importMALUsername).toHaveBeenCalledWith("someone", true);
+    expect(api.importMALUsername).toHaveBeenCalledWith("someone", "mal", true);
     expect(screen.getByText("someone")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Import 2 titles" }));
     await screen.findByRole("heading", { name: "Import complete" });
-    expect(api.importMALUsername).toHaveBeenLastCalledWith("someone", false);
+    expect(api.importMALUsername).toHaveBeenLastCalledWith(
+      "someone",
+      "mal",
+      false
+    );
     expect(api.importMALList).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["list"] })
@@ -238,13 +242,49 @@ describe("MyAnimeList import", () => {
       "This MyAnimeList list is private."
     );
   });
-  it("hides the username option when the server has no MAL client ID", async () => {
-    vi.mocked(api.features).mockResolvedValue({ natural_language: false });
+  it("imports from AniList when chosen and names it throughout", async () => {
+    vi.mocked(api.importMALUsername).mockRejectedValueOnce(new Error(""));
     renderPage();
-    await waitFor(() => expect(api.features).toHaveBeenCalled());
-    expect(screen.queryByLabelText("Import by username")).toBeNull();
-    expect(
-      screen.getByLabelText("MyAnimeList export file")
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "AniList" }));
+    const input = screen.getByLabelText("Import by username");
+    fireEvent.change(input, { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter your AniList username"
+    );
+    fireEvent.change(input, { target: { value: "someone" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Could not import that AniList list."
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    expect(await screen.findByText("AniList user")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import 2 titles" }));
+    await screen.findByRole("heading", { name: "Import complete" });
+    expect(api.importMALUsername).toHaveBeenLastCalledWith(
+      "someone",
+      "anilist",
+      false
+    );
+  });
+  it("uses AniList without a choice when the server has no MAL client ID", async () => {
+    vi.mocked(api.features).mockResolvedValue({
+      natural_language: false,
+      mal_username_import: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.queryByRole("radio")).toBeNull());
+    fireEvent.change(screen.getByLabelText("Import by username"), {
+      target: { value: "someone" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find list" }));
+    expect(await screen.findByText("AniList user")).toBeInTheDocument();
+    expect(api.importMALUsername).toHaveBeenCalledWith(
+      "someone",
+      "anilist",
+      true
+    );
   });
 });

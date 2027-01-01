@@ -2,7 +2,7 @@
 
 A ListEntry ties a registered user to a catalog anime with a watchlist
 status, an optional 1-10 rating, and a provenance flag (manual or imported
-from MyAnimeList).  One row per (user, anime) thanks to the unique
+from MyAnimeList or AniList).  One row per (user, anime) thanks to the unique
 constraint; deleting a user cascades to their entries via the FK.
 """
 
@@ -32,8 +32,8 @@ LIST_STATUSES: tuple[str, ...] = (
     "on_hold",
 )
 
-# Provenance of the row: user-created or copied from a MAL import.
-LIST_SOURCES: tuple[str, ...] = ("manual", "mal_import")
+# Provenance of the row: user-created or copied from a MAL or AniList import.
+LIST_SOURCES: tuple[str, ...] = ("manual", "mal_import", "anilist_import")
 
 
 class ListEntry(Base):

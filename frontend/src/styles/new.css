@@ -61,6 +61,16 @@
   box-shadow: var(--ring);
 }
 
+.service-choice .new-option {
+  min-height: 44px;
+  border-radius: 22px;
+}
+
+.service-choice .new-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .new-actions {
   display: flex;
   flex-wrap: wrap;

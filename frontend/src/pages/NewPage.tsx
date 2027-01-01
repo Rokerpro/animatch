@@ -183,7 +183,7 @@ export function NewPage() {
                 quiz.
               </p>
               <p>
-                <Link to="/import">Import from MyAnimeList</Link> or{" "}
+                <Link to="/import">Import your list</Link> or{" "}
                 <Link to="/browse">browse the catalog</Link>.
               </p>
             </div>
@@ -212,8 +212,7 @@ export function NewPage() {
           {picks.mode === "novelty" && (
             <p className="new-footnote">
               Nothing fits? <Link to="/browse">Browse the catalog</Link>, or{" "}
-              <Link to="/import">import from MyAnimeList</Link> for better
-              picks.
+              <Link to="/import">import your list</Link> for better picks.
             </p>
           )}
         </section>

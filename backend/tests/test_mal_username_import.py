@@ -195,7 +195,7 @@ async def test_username_import_validation_config_and_auth(
 
     monkeypatch.setattr(settings, "MAL_CLIENT_ID", "test-client-id")
     assert (await client.get("/api/features")).json()["mal_username_import"] is True
-    for bad in ("x", "a" * 17, "../admin", "name with space", "a/b"):
+    for bad in ("x", "a" * 21, "../admin", "name with space", "a/b"):
         rejected = await client.post(
             "/api/list/import/username", json={"username": bad}, headers=headers
         )

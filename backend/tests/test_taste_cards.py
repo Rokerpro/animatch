@@ -60,9 +60,9 @@ def catalog(monkeypatch):
 
     async def match(_db, entries, index):
         return [
-            {"anime_id": e.mal_id, "status": e.status, "rating": e.rating}
+            {"anime_id": rec.id, "status": e.status, "rating": e.rating}
             for e in entries
-            if (rec := index.get(e.mal_id)) and not rec.is_mature
+            if (rec := index.get(e.anime_id or e.mal_id)) and not rec.is_mature
         ]
 
     monkeypatch.setattr(cards, "match_list", match)
@@ -90,6 +90,21 @@ def mal(monkeypatch):
 
     monkeypatch.setattr(cards, "fetch_user_anime_list", fetch)
     return calls
+
+
+@pytest.fixture
+def anilist(monkeypatch):
+    """AniList also has an "alice", with different ratings."""
+    lists = {"alice": {i: 3 + i % 7 for i in range(3, 15)} | {41: 1}, "newbie": {1: 8}}
+
+    async def fetch(username):
+        entries = [
+            MALAnime(None, "", "completed", rating, anime_id=i)
+            for i, rating in lists[username.lower()].items()
+        ]
+        return len(entries), entries
+
+    monkeypatch.setattr(cards, "fetch_anilist_anime_list", fetch)
 
 
 @pytest.mark.asyncio
@@ -146,6 +161,63 @@ async def test_compat_is_the_same_both_ways(client, catalog, mal):
     assert "Hidden Show" not in ab.text
 
 
+@pytest.mark.asyncio
+async def test_same_name_on_both_sites_keeps_two_cards(
+    client, catalog, mal, anilist, db_session
+):
+    body = {"username": "Alice", "service": "anilist"}
+    from_anilist = await client.post("/api/cards", json=body)
+    assert from_anilist.status_code == 200, from_anilist.text
+    assert from_anilist.json()["card"]["service"] == "anilist"
+    assert "Hidden Show" not in from_anilist.text
+    assert mal == []
+
+    from_mal = await client.post("/api/cards", json={"mal_username": "Alice"})
+    assert from_mal.json()["card"]["service"] == "mal"
+    assert from_mal.json()["slug"] != from_anilist.json()["slug"]
+    reused = await client.post("/api/cards", json={"username": "alice"})
+    assert reused.json()["slug"] == from_mal.json()["slug"]
+    subjects = await db_session.scalars(select(TasteCard.subject))
+    assert set(subjects) == {"alice", "anilist:alice"}
+
+
+@pytest.mark.asyncio
+async def test_compat_across_sites(client, catalog, mal, anilist, db_session):
+    body = {"a": "bob", "b": "Alice", "b_service": "anilist"}
+    first = await client.post("/api/compat", json=body)
+    assert first.status_code == 200, first.text
+    compat = first.json()["compat"]
+    # "anilist:alice" sorts before "bob"; each name keeps its own site and list.
+    assert (compat["usernameA"], compat["serviceA"]) == ("Alice", "anilist")
+    assert (compat["usernameB"], compat["serviceB"]) == ("bob", "mal")
+    assert mal == ["bob"]
+    assert compat["sharedCount"] == 10
+
+    flipped = {"a": "alice", "b": "BOB", "a_service": "anilist"}
+    again = await client.post("/api/compat", json=flipped)
+    assert again.json()["slug"] == first.json()["slug"]
+    assert await db_session.scalar(select(TasteCard.subject)) == "anilist:alice|bob"
+
+    same_name = {"a": "alice", "b": "alice", "b_service": "anilist"}
+    assert (await client.post("/api/compat", json=same_name)).status_code == 200
+    same_person = {**same_name, "a_service": "anilist"}
+    assert (await client.post("/api/compat", json=same_person)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_payload_saved_before_services_still_loads(
+    client, catalog, mal, db_session
+):
+    card = await client.post("/api/cards", json={"username": "alice"})
+    compat = await client.post("/api/compat", json={"a": "alice", "b": "bob"})
+    for row in await db_session.scalars(select(TasteCard)):
+        row.payload = {k: v for k, v in row.payload.items() if "service" not in k}
+    await db_session.commit()
+    for kind, saved in (("card", card.json()), ("compat", compat.json())):
+        loaded = (await client.get(f"/api/cards/{saved['slug']}")).json()
+        assert loaded[kind] == saved[kind]
+
+
 def test_identical_lists_match_fully(catalog):
     items = [
         {"anime_id": i, "status": "completed", "rating": 4 + i % 6}
@@ -165,10 +237,16 @@ def test_match_percent_is_symmetric_and_bounded():
 
 
 @pytest.mark.asyncio
-async def test_bad_requests(client, catalog, mal):
+async def test_bad_requests(client, catalog, mal, anilist):
     few = await client.post("/api/cards", json={"mal_username": "newbie"})
     assert few.status_code == 400
     assert "at least 5" in few.json()["detail"]
+    assert "MyAnimeList" in few.json()["detail"]
+    few = await client.post(
+        "/api/cards", json={"username": "newbie", "service": "anilist"}
+    )
+    assert few.status_code == 400
+    assert "on AniList" in few.json()["detail"]
     for body in ({"mal_username": "no/slash"}, {"mal_username": "x"}):
         assert (await client.post("/api/cards", json=body)).status_code == 422
     same = await client.post("/api/compat", json={"a": "alice", "b": "ALICE"})

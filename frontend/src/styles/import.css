@@ -1,4 +1,4 @@
-/* MyAnimeList import: steps, drop zone, preview. */
+/* List import: steps, drop zone, preview. */
 
 .import-page .page-header {
   margin-bottom: 48px;
@@ -9,6 +9,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 640px);
   gap: 80px;
   align-items: start;
+}
+
+.import-guide .import-heading {
+  margin-bottom: 32px;
 }
 
 .import-steps {
@@ -134,6 +138,10 @@
 .import-username {
   display: grid;
   gap: 8px;
+}
+
+.import-username .service-choice {
+  margin-bottom: 16px;
 }
 
 .import-username .field {
@@ -334,6 +342,19 @@
 
 .import-complete .import-actions {
   margin-top: 8px;
+}
+
+/* The form comes first in the page, but sits right of the guide on wide screens. */
+@media (min-width: 1001px) {
+  .import-guide {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .import-sources {
+    grid-row: 1;
+    grid-column: 2;
+  }
 }
 
 @media (max-width: 1000px) {

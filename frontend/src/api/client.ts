@@ -23,6 +23,7 @@ import type {
   ListEntryPut,
   ListEntryResponse,
   ListParams,
+  ListService,
   ListResponse,
   ListStatusesResponse,
   MALImportResponse,
@@ -248,14 +249,18 @@ export const api = {
       body: file,
     });
   },
-  importMALUsername: async (username: string, dryRun: boolean) => {
+  importMALUsername: async (
+    username: string,
+    service: ListService,
+    dryRun: boolean
+  ) => {
     const csrf = await api.csrf();
     return request<MALImportResponse>(
       `/api/list/import/username?dry_run=${dryRun}`,
       {
         method: "POST",
         headers: { "X-CSRF-Token": csrf.csrf_token },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ username, service }),
       }
     );
   },
@@ -266,12 +271,17 @@ export const api = {
       headers: { "X-CSRF-Token": csrf.csrf_token },
     });
   },
-  createCard: (username: string) =>
+  createCard: (body: { username: string; service: ListService }) =>
     request<SavedCard>("/api/cards", {
       method: "POST",
-      body: JSON.stringify({ mal_username: username }),
+      body: JSON.stringify(body),
     }),
-  createCompat: (body: { a: string; b: string }) =>
+  createCompat: (body: {
+    a: string;
+    b: string;
+    a_service: ListService;
+    b_service: ListService;
+  }) =>
     request<SavedCard>("/api/compat", {
       method: "POST",
       body: JSON.stringify(body),

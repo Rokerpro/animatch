@@ -299,7 +299,7 @@ describe("home page", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(
-      screen.getByRole("link", { name: "Import from MyAnimeList" })
+      screen.getByRole("link", { name: "Import your list" })
     ).toHaveAttribute("href", "/import");
     expect(screen.getByRole("link", { name: "Take the quiz" })).toHaveAttribute(
       "href",

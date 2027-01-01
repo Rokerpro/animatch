@@ -117,7 +117,7 @@ describe("My list page", () => {
     );
     expect(
       screen
-        .getAllByRole("link", { name: "Import from MyAnimeList" })
+        .getAllByRole("link", { name: "Import your list" })
         .every((link) => link.getAttribute("href") === "/import")
     ).toBe(true);
     expect(api.list).toHaveBeenCalledWith({

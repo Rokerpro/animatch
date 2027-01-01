@@ -1,4 +1,4 @@
-"""A shareable taste card or compatibility result, built from public MAL lists."""
+"""A shareable taste card or compatibility result, built from public lists."""
 
 from datetime import datetime
 from typing import Any
@@ -15,8 +15,9 @@ class TasteCard(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     slug: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
     kind: Mapped[str] = mapped_column(String(8), nullable=False)  # card | compat
-    # Lowercase username, or two sorted usernames joined by "|" for compat.
-    subject: Mapped[str] = mapped_column(String(40), nullable=False)
+    # Lowercase username, with an "anilist:" prefix for AniList, or two of those
+    # sorted and joined by "|" for compat.
+    subject: Mapped[str] = mapped_column(String(64), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False

@@ -1,4 +1,4 @@
-"""Build taste cards and compatibility results from public MyAnimeList lists.
+"""Build taste cards and compatibility results from public lists.
 
 Everything is computed from the catalog index; Gemini only writes the short copy
 and a template replaces it on any failure. Cards are public, so mature titles and
@@ -24,6 +24,7 @@ from app.recs.engine import (
 from app.recs.explain import is_salient_tag
 from app.recs.vectors import AnimeRecord, VectorIndex
 from app.schemas.anime import AnimeCard
+from app.schemas.mal_import import ListService
 from app.schemas.taste_card import (
     CompatData,
     Disagreement,
@@ -104,8 +105,9 @@ ARCHETYPES = {
 class NotEnoughRatings(Exception):
     """The list has too few rated catalog titles to say anything about its owner."""
 
-    def __init__(self, username: str) -> None:
+    def __init__(self, username: str, service: ListService) -> None:
         self.username = username
+        self.service = service
 
 
 def _card(rec: AnimeRecord) -> AnimeCard:
@@ -130,13 +132,13 @@ async def match_list(
     """List entries as engine items, without mature or unknown titles."""
     rows = await db.execute(
         select(Anime.id_mal, Anime.id)
-        .where(Anime.id_mal.in_([entry.mal_id for entry in entries]))
+        .where(Anime.id_mal.in_([e.mal_id for e in entries if e.mal_id is not None]))
         .order_by(Anime.id.desc())
     )
     catalog = {id_mal: anime_id for id_mal, anime_id in rows}
     items = []
     for entry in entries:
-        rec = index.get(catalog.get(entry.mal_id, 0))
+        rec = index.get(entry.anime_id or catalog.get(entry.mal_id, 0))
         if rec is not None and not rec.is_mature:
             items.append(
                 {"anime_id": rec.id, "status": entry.status, "rating": entry.rating}
@@ -157,11 +159,14 @@ def _ratings(items: list[dict[str, Any]]) -> dict[int, int]:
 
 
 def _taste(
-    username: str, items: list[dict[str, Any]], index: VectorIndex
+    username: str,
+    service: ListService,
+    items: list[dict[str, Any]],
+    index: VectorIndex,
 ) -> np.ndarray:
     vec = build_taste_vector(items, None, index)
     if len(_ratings(items)) < MIN_RATED or not np.any(vec):
-        raise NotEnoughRatings(username)
+        raise NotEnoughRatings(username, service)
     return vec / np.linalg.norm(vec)
 
 
@@ -271,8 +276,9 @@ async def build_card(
     items: list[dict[str, Any]],
     index: VectorIndex,
     hidden_tags: set[str],
+    service: ListService = "mal",
 ) -> TasteCardData:
-    vec = _taste(username, items, index)
+    vec = _taste(username, service, items, index)
     ratings = _ratings(items)
     genres = _top_names(vec[index.genre_start : index.genre_end], index.all_genres, 3)
     tags = [
@@ -285,6 +291,7 @@ async def build_card(
     opinion = _unusual_opinion(ratings, index)
     return TasteCardData(
         username=username,
+        service=service,
         **await _write_copy(genres, tags, opinion),
         top_genres=genres,
         top_tags=tags,
@@ -329,8 +336,11 @@ def build_compat(
     items_a: list[dict[str, Any]],
     items_b: list[dict[str, Any]],
     index: VectorIndex,
+    service_a: ListService = "mal",
+    service_b: ListService = "mal",
 ) -> CompatData:
-    vec_a, vec_b = _taste(name_a, items_a, index), _taste(name_b, items_b, index)
+    vec_a = _taste(name_a, service_a, items_a, index)
+    vec_b = _taste(name_b, service_b, items_b, index)
     ratings_a, ratings_b = _ratings(items_a), _ratings(items_b)
     shared = sorted(ratings_a.keys() & ratings_b.keys())
     favorites = sorted(
@@ -351,6 +361,8 @@ def build_compat(
     return CompatData(
         username_a=name_a,
         username_b=name_b,
+        service_a=service_a,
+        service_b=service_b,
         match=match,
         summary=_compat_summary(match, len(shared)),
         shared_count=len(shared),
