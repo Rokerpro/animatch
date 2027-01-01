@@ -30,8 +30,12 @@ def impression_rows(
     surface: str,
     anime_ids: Iterable[int],
     engine_version: str | None = None,
+    seed_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """One row per shown title, sharing a request id so a batch can be rebuilt."""
+    """One row per shown title, sharing a request id so a batch can be rebuilt.
+
+    seed_id is the title a "similar" batch was shown for.
+    """
     request_id = uuid4().hex
     return [
         {
@@ -42,6 +46,7 @@ def impression_rows(
             "request_id": request_id,
             "position": position,
             "engine_version": engine_version or settings.REC_ENGINE_VERSION,
+            "value": None if seed_id is None else str(seed_id),
         }
         for position, anime_id in enumerate(anime_ids)
     ]

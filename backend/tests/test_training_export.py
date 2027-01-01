@@ -71,11 +71,28 @@ async def test_snapshot_files_and_manifest(user, db_session, tmp_path):
 
 @pytest.mark.asyncio
 async def test_snapshot_never_contains_mature_titles(user, db_session, tmp_path):
+    for n, seed_id in enumerate(
+        (MATURE_ID, SAFE_ID)
+    ):  # safe title, shown as similar to each seed
+        db_session.add(
+            RecEvent(
+                user_id=user.id,
+                event_type="impression",
+                anime_id=SAFE_ID,
+                surface="similar",
+                request_id=f"similar-{n}",
+                position=0,
+                value=str(seed_id),
+            )
+        )
+    await db_session.commit()
     await write_training_snapshot(db_session, tmp_path)
     for name in ("catalog.jsonl", "lists.jsonl", "events.jsonl"):
         text = (tmp_path / name).read_text()
         assert str(MATURE_ID) not in text
         assert "Ecchi" not in text
+    seeds = [e["value"] for e in read_jsonl(tmp_path / "events.jsonl")]
+    assert seeds == [None, None, str(SAFE_ID)]
     assert all(
         not row.get("is_adult") for row in read_jsonl(tmp_path / "catalog.jsonl")
     )
