@@ -91,6 +91,12 @@ class ListResponse(BaseSchema):
     page_info: PageInfo
 
 
+class UpcomingEpisode(BaseSchema):
+    anime_id: int
+    episode: int
+    airing_at: datetime
+
+
 class ListDeleteResponse(BaseModel):
     message: str
 

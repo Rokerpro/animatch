@@ -46,6 +46,26 @@ export function cardMeta(
     .join(", ");
 }
 
+/** "Episode 5 in 2 days", or with a date when it is over two weeks away. */
+export function upcomingText(
+  episode: number,
+  airingAt: string,
+  now = Date.now()
+): string {
+  const airs = new Date(airingAt);
+  const hours = Math.floor((airs.getTime() - now) / 3_600_000);
+  const days = Math.floor(hours / 24);
+  const when =
+    hours < 1
+      ? "within the hour"
+      : hours < 24
+        ? `in ${hours} ${hours === 1 ? "hour" : "hours"}`
+        : days <= 14
+          ? `in ${days} ${days === 1 ? "day" : "days"}`
+          : `on ${airs.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`;
+  return `Episode ${episode} ${when}`;
+}
+
 /** AniList's 0-100 average score as "4.3" out of 5. */
 export function scoreOutOfFive(score?: number | null): string | null {
   return score == null ? null : (score / 20).toFixed(1);

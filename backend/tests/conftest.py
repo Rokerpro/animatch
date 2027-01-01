@@ -30,7 +30,9 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 def _reset_throttle():
     from app.api.recs import _similar_cache
     from app.core.throttle import reset_throttle_state
+    from app.services.airing import reset_airing_state
 
+    reset_airing_state()
     reset_throttle_state()
     _similar_cache.clear()
     yield

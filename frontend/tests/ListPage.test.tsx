@@ -6,6 +6,7 @@ import { api } from "../src/api/client";
 import { useAuth } from "../src/auth/useAuth";
 import { ToastProvider } from "../src/components/ToastProvider";
 import type { ListResponse } from "../src/api/types";
+import { upcomingText } from "../src/components/formatMeta";
 import { ListPage } from "../src/pages/ListPage";
 
 vi.mock("../src/auth/useAuth", () => ({ useAuth: vi.fn() }));
@@ -70,6 +71,7 @@ function renderPage(initial = "/list") {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(api, "list").mockResolvedValue(response());
+  vi.spyOn(api, "upcomingEpisodes").mockResolvedValue([]);
   vi.spyOn(api, "listStats").mockResolvedValue({
     total: 49,
     byStatus: {
@@ -274,6 +276,49 @@ describe("episode progress", () => {
     expect(
       screen.queryByRole("button", { name: /episode watched/ })
     ).not.toBeInTheDocument();
+  });
+
+  it("shows when the next episode airs, only on titles being watched", async () => {
+    const page = response(2, 1, true);
+    const [planned] = page.items;
+    page.items.push({
+      ...planned,
+      id: 6,
+      animeId: 8,
+      anime: { ...planned.anime, id: 8, title: "Airing" },
+      status: "watching",
+    });
+    vi.mocked(api.list).mockResolvedValue(page);
+    const airingAt = new Date(Date.now() + 50 * 3_600_000).toISOString();
+    vi.mocked(api.upcomingEpisodes).mockResolvedValue([
+      { animeId: 7, episode: 1, airingAt },
+      { animeId: 8, episode: 5, airingAt },
+    ]);
+    renderPage();
+    expect(await screen.findByText("Episode 5 in 2 days")).toBeInTheDocument();
+    expect(screen.queryByText(/Episode 1 /)).not.toBeInTheDocument();
+  });
+
+  it("still shows the list when the schedule cannot be loaded", async () => {
+    vi.mocked(api.list).mockResolvedValue(response(1, 1, true));
+    vi.mocked(api.upcomingEpisodes).mockRejectedValue(new Error("down"));
+    renderPage();
+    expect(
+      await screen.findByText("Example", { selector: "a" })
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [0.5, "within the hour"],
+    [1, "in 1 hour"],
+    [23, "in 23 hours"],
+    [24, "in 1 day"],
+    [24 * 14, "in 14 days"],
+    [24 * 20, "on 21 January"],
+  ])("words an episode %s hours away", (hours, when) => {
+    const now = Date.UTC(2027, 0, 1, 12);
+    const airingAt = new Date(now + hours * 3_600_000).toISOString();
+    expect(upcomingText(5, airingAt, now)).toBe(`Episode 5 ${when}`);
   });
 });
 

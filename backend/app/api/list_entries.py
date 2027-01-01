@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -29,6 +30,7 @@ from app.schemas.list_entries import (
     ListStatsResponse,
     ListStatus,
     ListStatusesResponse,
+    UpcomingEpisode,
 )
 from app.schemas.mal_import import (
     MALImportOptions,
@@ -36,6 +38,7 @@ from app.schemas.mal_import import (
     MALUnmatchedEntry,
     MALUsernameImportRequest,
 )
+from app.services.airing import MAX_TITLES, next_episodes
 from app.services.anilist_list import fetch_anilist_anime_list
 from app.services.mal_api import fetch_user_anime_list
 from app.services.mal_import import (
@@ -205,6 +208,49 @@ async def get_list(
             has_next_page=page < last_page,
         ),
     )
+
+
+@router.get(
+    "/list/upcoming",
+    response_model=list[UpcomingEpisode],
+    responses=READ_ERRORS,
+    description=(
+        "Next episodes of the titles the user is watching, soonest first. Empty when "
+        "nothing is scheduled or AniList cannot be reached."
+    ),
+)
+async def get_upcoming_episodes(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    include_mature: Annotated[bool, Query(alias="includeMature")] = False,
+) -> list[UpcomingEpisode]:
+    """Look up schedules for the most recently updated unfinished titles."""
+    query = (
+        select(ListEntry.anime_id)
+        .join(ListEntry.anime)
+        .where(
+            ListEntry.user_id == current_user.id,
+            ListEntry.status == ListStatus.WATCHING.value,
+            # The catalog may not know yet that a title started, but never
+            # lists one as finished too early.
+            Anime.status.in_(("RELEASING", "NOT_YET_RELEASED")),
+        )
+        .order_by(ListEntry.updated_at.desc())
+        .limit(MAX_TITLES)
+    )
+    if not include_mature:
+        query = query.where(~mature_anime_clause())
+    upcoming = await next_episodes(list((await db.scalars(query)).all()))
+    return [
+        UpcomingEpisode(
+            anime_id=anime_id,
+            episode=episode,
+            airing_at=datetime.fromtimestamp(airing_at, UTC),
+        )
+        for anime_id, (episode, airing_at) in sorted(
+            upcoming.items(), key=lambda item: item[1][1]
+        )
+    ]
 
 
 @router.get(

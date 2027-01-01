@@ -75,6 +75,13 @@ export const useListStats = (mature: boolean, enabled = true) =>
     enabled,
     retry: false,
   });
+export const useUpcomingEpisodes = (mature: boolean, enabled = true) =>
+  useQuery({
+    queryKey: ["list-upcoming", mature] as const,
+    queryFn: () => api.upcomingEpisodes(mature),
+    enabled,
+    retry: false,
+  });
 export const useQuizQuestions = (enabled = true) =>
   useQuery({
     queryKey: ["quiz-questions"] as const,
