@@ -49,8 +49,6 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,6 +59,10 @@ jobs:
       - run: pip install -q -r requirements.txt
       - if: github.event.schedule == '17 3 * * *'
         run: python -m app.cli purge-rec-events
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # AniList currently allows 30 requests a minute.
       - if: github.event.schedule != '17 3 * * *'
         run: python -m app.cli sync-catalog --limit 3100 --rate 25 --reset
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
