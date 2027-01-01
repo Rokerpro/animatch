@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Link, Routes, Route } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { SlowServerNotice } from "./components/SlowServerNotice";
 import { ToastProvider } from "./components/ToastProvider";
@@ -21,6 +21,7 @@ import { MALImportPage } from "./pages/MALImportPage";
 import { NewPage } from "./pages/NewPage";
 import { AskPage } from "./pages/AskPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 
 function AniListFooter() {
   return (
@@ -33,6 +34,9 @@ function AniListFooter() {
           </a>
           .
         </p>
+        <Link className="app-footer-link" to="/privacy">
+          Privacy
+        </Link>
         <span aria-hidden="true" className="wordmark">
           <span>Ani</span>
           <span className="wordmark-accent">Match</span>
@@ -83,6 +87,7 @@ export function App() {
             <Route path="/match/:slug?" element={<CompatPage />} />
             <Route path="/new" element={<NewPage />} />
             <Route path="/ask" element={<AskPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </PageShell>
