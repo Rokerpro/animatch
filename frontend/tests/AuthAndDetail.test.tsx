@@ -192,6 +192,13 @@ describe("auth and detail states", () => {
         ],
       },
     });
+    // The current season starts 400px along and overflows the strip.
+    const rect = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const left = this.hasAttribute("aria-current") ? 400 : 0;
+        return { left, right: left + 500 } as DOMRect;
+      });
     render(
       <MemoryRouter initialEntries={["/anime/2"]}>
         <Routes>
@@ -205,6 +212,8 @@ describe("auth and detail states", () => {
     const current = document.querySelector("[aria-current='page']");
     expect(current).toHaveTextContent("Season Two");
     expect(current).toHaveTextContent("You're here");
+    expect(current?.closest("ol")?.scrollLeft).toBe(400);
+    rect.mockRestore();
     expect(screen.getByRole("link", { name: /Season One/ })).toHaveAttribute(
       "href",
       "/anime/1"

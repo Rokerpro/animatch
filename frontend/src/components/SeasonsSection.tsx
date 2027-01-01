@@ -27,12 +27,14 @@ export function SeasonsSection({
         forward: track.scrollLeft + track.clientWidth < track.scrollWidth - 4,
       });
     update();
-    track
-      .querySelector<HTMLElement>("[aria-current='page']")
-      ?.scrollIntoView?.({
-        block: "nearest",
-        inline: "nearest",
-      });
+    // Not scrollIntoView: that also scrolls the page down to the strip.
+    const box = track.getBoundingClientRect();
+    const current = track
+      .querySelector("[aria-current='page']")
+      ?.getBoundingClientRect();
+    // Align left edges, where the strip's scroll snapping rests.
+    if (current && current.right > box.right)
+      track.scrollLeft += current.left - box.left;
     track.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     return () => {
