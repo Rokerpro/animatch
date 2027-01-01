@@ -106,7 +106,7 @@ class Settings(BaseSettings):
 
     # Gemini LLM
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     NL_MAX_CHARS: int = 300
     NL_TIMEOUT_SECONDS: float = 10.0
     NL_WEEKLY_LIMIT: int = 3
