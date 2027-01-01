@@ -4271,6 +4271,24 @@
             },
             "type": "array",
             "title": "Tagdetails"
+          },
+          "streamingLinks": {
+            "items": {
+              "$ref": "#/components/schemas/StreamingLink"
+            },
+            "type": "array",
+            "title": "Streaminglinks"
+          },
+          "trailerUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailerurl"
           }
         },
         "type": "object",
@@ -5827,6 +5845,24 @@
         },
         "type": "object",
         "title": "SeasonsResponse"
+      },
+      "StreamingLink": {
+        "properties": {
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "site",
+          "url"
+        ],
+        "title": "StreamingLink"
       },
       "TagDetail": {
         "properties": {

@@ -330,6 +330,10 @@ async def test_anime_detail_full_and_404(client: AsyncClient, seeded_catalog: No
     assert data["studio"] == "MADHOUSE"
     assert data["synopsis"] is not None
     assert data["coverColor"] == "#e4a15d"
+    assert data["streamingLinks"] == [
+        {"site": "Crunchyroll", "url": "https://www.crunchyroll.com/series/GG5H5XQX4"}
+    ]
+    assert data["trailerUrl"] == "https://www.youtube.com/watch?v=qgQhxoBGzvg"
     assert "<p>" not in data["synopsis"]
     assert "Magic" in data["tags"]
     assert "Fantasy" in data["genres"]
@@ -342,6 +346,11 @@ async def test_anime_detail_full_and_404(client: AsyncClient, seeded_catalog: No
     assert "rank" in first_tag
     assert "isSpoiler" in first_tag
     assert isinstance(first_tag["isSpoiler"], bool)
+
+    # A title without links or a trailer still carries both fields
+    bare = (await client.get("/api/anime/20")).json()
+    assert bare["streamingLinks"] == []
+    assert bare["trailerUrl"] is None
 
 
 @pytest.mark.asyncio

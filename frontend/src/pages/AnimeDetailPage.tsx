@@ -162,6 +162,17 @@ export function AnimeDetailPage() {
               status={listStatus}
               statusLoading={statusLoading}
             />
+            {anime.trailerUrl && (
+              <a
+                className="secondary-action"
+                href={anime.trailerUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Watch trailer
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            )}
           </div>
         </div>
       </header>
@@ -193,6 +204,29 @@ export function AnimeDetailPage() {
             ))}
         </section>
         <div className="title-facets">
+          {!!anime.streamingLinks?.length && (
+            <section aria-labelledby="watch-title">
+              <h2 className="title-label" id="watch-title">
+                Where to watch
+              </h2>
+              <div className="title-chips">
+                {anime.streamingLinks.map(({ site, url }) => (
+                  <a
+                    href={url}
+                    key={url}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {site}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                ))}
+              </div>
+              <p className="title-note">
+                Availability depends on your country.
+              </p>
+            </section>
+          )}
           {!!anime.genres?.length && (
             <section aria-labelledby="genres-title">
               <h2 className="title-label" id="genres-title">

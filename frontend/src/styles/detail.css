@@ -216,6 +216,12 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
+.title-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .title-more {
   padding: 0;
   margin-top: 12px;

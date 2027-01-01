@@ -132,6 +132,10 @@ class Anime(Base):
     cover_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     cover_color: Mapped[str | None] = mapped_column(String(16), nullable=True)
     banner_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    streaming_links: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    trailer_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     format: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     episodes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration: Mapped[int | None] = mapped_column(Integer, nullable=True)

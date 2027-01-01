@@ -28,6 +28,8 @@ export interface AnimeDetailData extends AnimeCardData {
   synonyms?: string[];
   tags?: string[];
   tagDetails?: TagDetail[];
+  streamingLinks?: { site: string; url: string }[];
+  trailerUrl?: string | null;
 }
 export interface TagDetail {
   name: string;

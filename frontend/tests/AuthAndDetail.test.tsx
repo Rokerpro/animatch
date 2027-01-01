@@ -192,6 +192,13 @@ describe("auth and detail states", () => {
         ],
       },
     });
+    // The current season starts 400px along and overflows the strip.
+    const rect = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const left = this.hasAttribute("aria-current") ? 400 : 0;
+        return { left, right: left + 500 } as DOMRect;
+      });
     render(
       <MemoryRouter initialEntries={["/anime/2"]}>
         <Routes>
@@ -205,6 +212,8 @@ describe("auth and detail states", () => {
     const current = document.querySelector("[aria-current='page']");
     expect(current).toHaveTextContent("Season Two");
     expect(current).toHaveTextContent("You're here");
+    expect(current?.closest("ol")?.scrollLeft).toBe(400);
+    rect.mockRestore();
     expect(screen.getByRole("link", { name: /Season One/ })).toHaveAttribute(
       "href",
       "/anime/1"
@@ -215,6 +224,52 @@ describe("auth and detail states", () => {
     expect(screen.getByRole("link", { name: /Recap/ })).toHaveTextContent(
       "Recap film, 2014"
     );
+  });
+  it("links to streaming sites and the trailer only when there are any", () => {
+    const data = { id: 4, title: "Test Anime" };
+    mocks.useSimilar.mockReturnValue({ isLoading: false, data: [] });
+    mocks.useListStatuses.mockReturnValue({ data: { items: [] } });
+    const renderDetail = (extra: object) => {
+      cleanup();
+      mocks.useAnimeDetail.mockReturnValue({ data: { ...data, ...extra } });
+      render(
+        <MemoryRouter initialEntries={["/anime/4"]}>
+          <Routes>
+            <Route path="/anime/:id" element={<AnimeDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    };
+    const streamingLinks = [
+      { site: "Crunchyroll", url: "https://www.crunchyroll.com/test" },
+      { site: "Netflix", url: "https://www.netflix.com/title/1" },
+    ];
+    const trailerUrl = "https://www.youtube.com/watch?v=abc";
+    renderDetail({ streamingLinks, trailerUrl });
+    for (const { site, url } of [
+      ...streamingLinks,
+      { site: "Watch trailer", url: trailerUrl },
+    ]) {
+      const link = screen.getByRole("link", {
+        name: `${site} (opens in a new tab)`,
+      });
+      expect(link).toHaveAttribute("href", url);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(
+      screen.getByText("Availability depends on your country.")
+    ).toBeInTheDocument();
+
+    for (const empty of [{}, { streamingLinks: [], trailerUrl: null }]) {
+      renderDetail(empty);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Test Anime" })
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Where to watch")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Availability/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Watch trailer")).not.toBeInTheDocument();
+    }
   });
   it("shows similar recommendations for the selected anime without rendering its full details", () => {
     mocks.useAnimeDetail.mockReturnValue({

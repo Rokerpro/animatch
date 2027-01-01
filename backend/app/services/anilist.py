@@ -6,6 +6,7 @@ import random
 import re
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -14,7 +15,50 @@ from app.core.text import strip_html_tags
 # Cover color is written into CSS on the client, so only plain hex survives.
 _HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
+_TRAILER_URLS = {
+    "youtube": "https://www.youtube.com/watch?v=",
+    "dailymotion": "https://www.dailymotion.com/video/",
+}
+_TRAILER_ID = re.compile(r"[A-Za-z0-9_-]+")
+
 logger = logging.getLogger(__name__)
+
+
+def _https_url(url: Any) -> str | None:
+    """Return the URL as https, or None unless it is http(s) with a host."""
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url.strip())
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            return None
+    except ValueError:
+        return None
+    return parts._replace(scheme="https").geturl()
+
+
+def _streaming_links(links: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+    """Keep the first usable streaming link per site, in AniList order."""
+    by_site: dict[str, str] = {}
+    for link in links or []:
+        if not link or link.get("type") != "STREAMING" or link.get("isDisabled"):
+            continue
+        site = link.get("site")
+        url = _https_url(link.get("url"))
+        if isinstance(site, str) and site.strip() and url:
+            by_site.setdefault(site.strip(), url)
+    return [{"site": site, "url": url} for site, url in by_site.items()]
+
+
+def _trailer_url(trailer: dict[str, Any] | None) -> str | None:
+    """Build the watch URL for a YouTube or Dailymotion trailer."""
+    trailer = trailer or {}
+    base = _TRAILER_URLS.get(trailer.get("site") or "")
+    video_id = trailer.get("id")
+    if base is None or not isinstance(video_id, str):
+        return None
+    video_id = video_id.strip()
+    return base + video_id if _TRAILER_ID.fullmatch(video_id) else None
 
 
 def parse_media_item(item: dict[str, Any]) -> dict[str, Any]:
@@ -76,6 +120,8 @@ def parse_media_item(item: dict[str, Any]) -> dict[str, Any]:
             else None
         ),
         "banner_image_url": item.get("bannerImage"),
+        "streaming_links": _streaming_links(item.get("externalLinks")),
+        "trailer_url": _trailer_url(item.get("trailer")),
         "format": item.get("format"),
         "episodes": item.get("episodes"),
         "duration": item.get("duration"),
@@ -131,6 +177,16 @@ query GetMediaPage(
         color
       }
       bannerImage
+      trailer {
+        id
+        site
+      }
+      externalLinks {
+        url
+        site
+        type
+        isDisabled
+      }
       format
       episodes
       duration

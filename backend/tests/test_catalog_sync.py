@@ -13,7 +13,11 @@ from sqlalchemy.orm import selectinload
 
 from app.core.text import strip_html_tags
 from app.models.anime import Anime, Tag
-from app.services.anilist import ANILIST_GRAPHQL_URL, AniListClient
+from app.services.anilist import (
+    ANILIST_GRAPHQL_URL,
+    AniListClient,
+    parse_media_item,
+)
 from app.services.catalog_sync import CatalogSyncService
 
 
@@ -315,3 +319,78 @@ async def test_cover_color_keeps_only_hex() -> None:
         items, _ = await client.fetch_media_page(page=1)
 
     assert [item["cover_color"] for item in items] == ["#e4a15d", None, None]
+
+
+def test_streaming_links_keep_only_safe_streaming_urls() -> None:
+    """Links become hrefs, so only one https streaming URL per site survives."""
+
+    def link(site: Any, url: Any, **extra: Any) -> dict[str, Any]:
+        return {"site": site, "url": url, "type": "STREAMING", **extra}
+
+    links = [
+        link("Crunchyroll", "http://www.crunchyroll.com/aot"),
+        link("YouTube", "https://www.youtube.com/first"),
+        link("YouTube", "https://www.youtube.com/second"),
+        link("Twitter", "https://twitter.com/aot", type="SOCIAL"),
+        link("Hulu", "https://www.hulu.com/aot", isDisabled=True),
+        link("Script", "javascript:alert(1)"),
+        link("No host", "https:///path"),
+        link("Malformed", "https://[bad"),
+        link("No url", None),
+        link("Number", 5),
+        link("", "https://example.com"),
+        link(None, "https://example.com"),
+    ]
+    parsed = parse_media_item({"id": 1, "externalLinks": links})
+    assert parsed["streaming_links"] == [
+        {"site": "Crunchyroll", "url": "https://www.crunchyroll.com/aot"},
+        {"site": "YouTube", "url": "https://www.youtube.com/first"},
+    ]
+    assert parse_media_item({"id": 1, "externalLinks": None})["streaming_links"] == []
+    assert parse_media_item({"id": 1})["streaming_links"] == []
+
+
+@pytest.mark.parametrize(
+    ("trailer", "expected"),
+    [
+        (
+            {"id": "LHtdKWJdif4\t", "site": "youtube"},
+            "https://www.youtube.com/watch?v=LHtdKWJdif4",
+        ),
+        (
+            {"id": "x8abc", "site": "dailymotion"},
+            "https://www.dailymotion.com/video/x8abc",
+        ),
+        ({"id": "abc", "site": "vimeo"}, None),
+        ({"id": "abc&list=1", "site": "youtube"}, None),
+        ({"id": None, "site": "youtube"}, None),
+        (None, None),
+    ],
+)
+def test_trailer_url(trailer: dict[str, Any] | None, expected: str | None) -> None:
+    """Only known sites with a plain video id produce a trailer URL."""
+    assert parse_media_item({"id": 1, "trailer": trailer})["trailer_url"] == expected
+
+
+@pytest.mark.asyncio
+async def test_upsert_writes_and_clears_streaming_and_trailer(
+    db_session: AsyncSession,
+) -> None:
+    """Links are stored on insert, replaced on update, and cleared when gone."""
+    service = CatalogSyncService()
+    first = {
+        "streaming_links": [{"site": "Netflix", "url": "https://netflix.com/1"}],
+        "trailer_url": "https://www.youtube.com/watch?v=a",
+    }
+    second = {
+        "streaming_links": [{"site": "Hulu", "url": "https://hulu.com/1"}],
+        "trailer_url": "https://www.youtube.com/watch?v=b",
+    }
+    cleared = {"streaming_links": [], "trailer_url": None}
+
+    for fields in (first, second, cleared):
+        await service.upsert_batch(db_session, [{"id": 9998, **fields}])
+        db_session.expire_all()
+        anime = await db_session.get_one(Anime, 9998)
+        assert anime.streaming_links == fields["streaming_links"]
+        assert anime.trailer_url == fields["trailer_url"]

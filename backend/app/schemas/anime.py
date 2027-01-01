@@ -70,6 +70,11 @@ class TagDetail(BaseSchema):
     is_spoiler: bool = False
 
 
+class StreamingLink(BaseSchema):
+    site: str
+    url: str
+
+
 class AnimeDetail(AnimeCard):
     synopsis: str | None = None
     season: str | None = None
@@ -80,6 +85,8 @@ class AnimeDetail(AnimeCard):
     synonyms: list[str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
     tag_details: list[TagDetail] = Field(default_factory=list)
+    streaming_links: list[StreamingLink] = Field(default_factory=list)
+    trailer_url: str | None = None
 
 
 class AnimeListResponse(BaseSchema):
