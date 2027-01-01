@@ -8,6 +8,7 @@ import { useAuth } from "../auth/useAuth";
 import { PageTitle } from "../components/PageTitle";
 import { PosterImage } from "../components/PosterImage";
 import { TitleAutocomplete } from "../components/TitleAutocomplete";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { readSavedQuiz } from "../quizStorage";
 import { readSavedStart } from "../startStorage";
 
@@ -211,6 +212,8 @@ export function LandingPage() {
 }
 
 function LandingHome() {
+  // Runs after the heading sets its own title, so the home tab keeps the site name.
+  useDocumentTitle();
   const { loved, next, reason } = HERO_PAIR;
   const glow = useCover(next).color;
   return (

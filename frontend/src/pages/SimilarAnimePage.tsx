@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAnimeDetail, useSimilar } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { PosterGrid } from "../components/PosterGrid";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { RecommendationCard } from "../components/RecommendationCard";
 import {
   EmptyState,
@@ -17,6 +18,7 @@ export function SimilarAnimePage() {
   const id = Number(useParams().id);
   const { mature } = useAuth();
   const anime = useAnimeDetail(id, mature);
+  useDocumentTitle(anime.data && `Anime like ${anime.data.title}`);
   const similar = useSimilar(id, mature);
 
   if (anime.isLoading) {

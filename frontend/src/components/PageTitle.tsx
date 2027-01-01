@@ -1,8 +1,10 @@
 import { forwardRef } from "react";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 /**
  * Two-tone page heading: the lead words in paper white, the final words in
- * accent. Screen readers get one continuous heading.
+ * accent. Screen readers get one continuous heading, and the browser tab takes
+ * the same words.
  */
 export const PageTitle = forwardRef<
   HTMLHeadingElement,
@@ -13,6 +15,7 @@ export const PageTitle = forwardRef<
     focusable?: boolean;
   }
 >(function PageTitle({ lead, accent, className = "", focusable }, ref) {
+  useDocumentTitle(accent ? `${lead} ${accent}` : lead);
   return (
     <h1
       className={`page-title ${className}`.trim()}

@@ -12,6 +12,7 @@ import { ApiError } from "../api/client";
 import { useAnimeDetail, useListStatuses, useSimilar } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { PosterGrid } from "../components/PosterGrid";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { PosterImage } from "../components/PosterImage";
 import { RecommendationCard } from "../components/RecommendationCard";
 import { ErrorState, PosterSkeleton } from "../components/RequestStates";
@@ -25,6 +26,7 @@ export function AnimeDetailPage() {
   const id = Number(useParams().id);
   const { mature, user } = useAuth();
   const detail = useAnimeDetail(id, mature);
+  useDocumentTitle(detail.data?.title);
   const similar = useSimilar(id, mature);
   const listStatusQuery = useListStatuses([id], mature, Boolean(user));
   if (detail.isLoading)
