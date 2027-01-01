@@ -225,6 +225,52 @@ describe("auth and detail states", () => {
       "Recap film, 2014"
     );
   });
+  it("links to streaming sites and the trailer only when there are any", () => {
+    const data = { id: 4, title: "Test Anime" };
+    mocks.useSimilar.mockReturnValue({ isLoading: false, data: [] });
+    mocks.useListStatuses.mockReturnValue({ data: { items: [] } });
+    const renderDetail = (extra: object) => {
+      cleanup();
+      mocks.useAnimeDetail.mockReturnValue({ data: { ...data, ...extra } });
+      render(
+        <MemoryRouter initialEntries={["/anime/4"]}>
+          <Routes>
+            <Route path="/anime/:id" element={<AnimeDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    };
+    const streamingLinks = [
+      { site: "Crunchyroll", url: "https://www.crunchyroll.com/test" },
+      { site: "Netflix", url: "https://www.netflix.com/title/1" },
+    ];
+    const trailerUrl = "https://www.youtube.com/watch?v=abc";
+    renderDetail({ streamingLinks, trailerUrl });
+    for (const { site, url } of [
+      ...streamingLinks,
+      { site: "Watch trailer", url: trailerUrl },
+    ]) {
+      const link = screen.getByRole("link", {
+        name: `${site} (opens in a new tab)`,
+      });
+      expect(link).toHaveAttribute("href", url);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(
+      screen.getByText("Availability depends on your country.")
+    ).toBeInTheDocument();
+
+    for (const empty of [{}, { streamingLinks: [], trailerUrl: null }]) {
+      renderDetail(empty);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Test Anime" })
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Where to watch")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Availability/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Watch trailer")).not.toBeInTheDocument();
+    }
+  });
   it("shows similar recommendations for the selected anime without rendering its full details", () => {
     mocks.useAnimeDetail.mockReturnValue({
       isLoading: false,

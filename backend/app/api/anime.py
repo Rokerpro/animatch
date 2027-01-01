@@ -24,6 +24,7 @@ from app.schemas.anime import (
     PageInfo,
     SeasonItem,
     SeasonsResponse,
+    StreamingLink,
     TagDetail,
 )
 from app.services.maturity import (
@@ -107,6 +108,8 @@ def serialize_anime_detail(
         synonyms=anime.synonyms or [],
         tags=tags_list,
         tag_details=tag_details or [],
+        streaming_links=[StreamingLink(**link) for link in anime.streaming_links],
+        trailer_url=anime.trailer_url,
     )
 
 

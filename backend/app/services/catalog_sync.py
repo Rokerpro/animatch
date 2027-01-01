@@ -187,6 +187,8 @@ class CatalogSyncService:
                 anime_obj.cover_image_url = m.get("cover_image_url")
                 anime_obj.cover_color = m.get("cover_color")
                 anime_obj.banner_image_url = m.get("banner_image_url")
+                anime_obj.streaming_links = m.get("streaming_links") or []
+                anime_obj.trailer_url = m.get("trailer_url")
                 anime_obj.format = m.get("format")
                 anime_obj.episodes = m.get("episodes")
                 anime_obj.duration = m.get("duration")
@@ -211,6 +213,8 @@ class CatalogSyncService:
                     cover_image_url=m.get("cover_image_url"),
                     cover_color=m.get("cover_color"),
                     banner_image_url=m.get("banner_image_url"),
+                    streaming_links=m.get("streaming_links") or [],
+                    trailer_url=m.get("trailer_url"),
                     format=m.get("format"),
                     episodes=m.get("episodes"),
                     duration=m.get("duration"),

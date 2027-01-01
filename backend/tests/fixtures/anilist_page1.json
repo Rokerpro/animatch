@@ -25,6 +25,15 @@
             "color": "#e4a15d"
           },
           "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587.jpg",
+          "trailer": { "id": "qgQhxoBGzvg", "site": "youtube" },
+          "externalLinks": [
+            {
+              "url": "http://www.crunchyroll.com/series/GG5H5XQX4",
+              "site": "Crunchyroll",
+              "type": "STREAMING",
+              "isDisabled": false
+            }
+          ],
           "format": "TV",
           "episodes": 28,
           "duration": 24,
