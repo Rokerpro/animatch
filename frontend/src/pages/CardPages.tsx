@@ -13,11 +13,12 @@ import type {
   SavedCard,
   TasteCardData,
 } from "../api/types";
-import { useFeatures } from "../api/useFeatures";
+import { serviceNames, useListService } from "../api/useListService";
 import { AnimeCard } from "../components/AnimeCard";
 import { AuthError } from "../components/AuthLayout";
 import { PageTitle } from "../components/PageTitle";
 import { PosterGrid } from "../components/PosterGrid";
+import { ServiceChoice } from "../components/ServiceChoice";
 import { useToast } from "../components/useToast";
 import "../styles/cards.css";
 
@@ -46,10 +47,12 @@ function useCreate<T>(create: (input: T) => Promise<SavedCard>, base: string) {
 
 function UsernameField({
   label,
+  site,
   value,
   onChange,
 }: {
   label: string;
+  site: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -59,14 +62,14 @@ function UsernameField({
       <input
         autoCapitalize="none"
         autoComplete="off"
-        maxLength={16}
+        maxLength={20}
         minLength={2}
         onChange={(event) => onChange(event.target.value.trim())}
         pattern="[A-Za-z0-9_\-]+"
-        placeholder="MyAnimeList username"
+        placeholder={`${site} username`}
         required
         spellCheck={false}
-        title="Letters, numbers, - or _"
+        title={`${site} usernames use 2 to 20 letters, numbers, - or _`}
         value={value}
       />
     </label>
@@ -92,7 +95,6 @@ function StartPage({
   onSubmit: () => void;
   children: ReactNode;
 }) {
-  const features = useFeatures();
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!pending) onSubmit();
@@ -101,25 +103,21 @@ function StartPage({
     <section className="browse-page taste-start">
       <PageTitle lead={title} />
       <p className="page-subtitle">{subtitle}</p>
-      {features.data?.mal_username_import === false ? (
-        <p>Reading MyAnimeList lists is switched off right now.</p>
-      ) : (
-        <form className="taste-form" onSubmit={submit}>
-          {children}
-          {Boolean(error) && (
-            <AuthError
-              message={getErrorMessage(error, "Could not read that list.")}
-            />
-          )}
-          <button className="primary-action" disabled={pending} type="submit">
-            {pending ? pendingLabel : submitLabel}
-          </button>
-          <p className="field-hint">
-            Works with public lists. Anyone with the link can see or delete the
-            result.
-          </p>
-        </form>
-      )}
+      <form className="taste-form" onSubmit={submit}>
+        {children}
+        {Boolean(error) && (
+          <AuthError
+            message={getErrorMessage(error, "Could not read that list.")}
+          />
+        )}
+        <button className="primary-action" disabled={pending} type="submit">
+          {pending ? pendingLabel : submitLabel}
+        </button>
+        <p className="field-hint">
+          Works with public lists. Anyone with the link can see or delete the
+          result.
+        </p>
+      </form>
     </section>
   );
 }
@@ -262,7 +260,7 @@ function TasteCardView({ slug, card }: { slug: string; card: TasteCardData }) {
         <ShareActions slug={slug}>
           <Link
             className="secondary-action"
-            to={`/match?a=${encodeURIComponent(card.username)}`}
+            to={`/match?a=${encodeURIComponent(card.username)}&service=${card.service ?? "mal"}`}
           >
             Compare with a friend
           </Link>
@@ -321,18 +319,25 @@ function CompatView({ slug, compat }: { slug: string; compat: CompatData }) {
 
 function CardStart() {
   const [username, setUsername] = useState("");
+  const choice = useListService();
   const create = useCreate(api.createCard, "/card");
   return (
     <StartPage
       error={create.error}
-      onSubmit={() => create.mutate(username)}
+      onSubmit={() => create.mutate({ username, service: choice.service })}
       pending={create.isPending}
       pendingLabel="Reading list…"
       submitLabel="Get your card"
-      subtitle="Enter a MyAnimeList username to see what the list says about its owner. No account needed."
+      subtitle={`Enter ${choice.malEnabled ? "a MyAnimeList or AniList" : "an AniList"} username to see what the list says about its owner. No account needed.`}
       title="Get your Taste Card"
     >
-      <UsernameField label="Username" onChange={setUsername} value={username} />
+      <ServiceChoice legend="Which site is the list on?" {...choice} />
+      <UsernameField
+        label="Username"
+        site={serviceNames[choice.service]}
+        onChange={setUsername}
+        value={username}
+      />
     </StartPage>
   );
 }
@@ -341,19 +346,42 @@ function CompatStart() {
   const [search] = useSearchParams();
   const [a, setA] = useState(search.get("a") ?? "");
   const [b, setB] = useState("");
+  const choiceA = useListService(
+    search.get("service") === "anilist" ? "anilist" : "mal"
+  );
+  const choiceB = useListService();
   const create = useCreate(api.createCompat, "/match");
   return (
     <StartPage
       error={create.error}
-      onSubmit={() => create.mutate({ a, b })}
+      onSubmit={() =>
+        create.mutate({
+          a,
+          b,
+          a_service: choiceA.service,
+          b_service: choiceB.service,
+        })
+      }
       pending={create.isPending}
       pendingLabel="Comparing lists…"
       submitLabel="Check compatibility"
-      subtitle="Compare two MyAnimeList users and find something you would both watch."
+      subtitle={`Compare two ${choiceA.malEnabled ? "MyAnimeList or AniList" : "AniList"} users and find something you would both watch.`}
       title="Check compatibility"
     >
-      <UsernameField label="First username" onChange={setA} value={a} />
-      <UsernameField label="Second username" onChange={setB} value={b} />
+      <ServiceChoice legend="First person’s site" {...choiceA} />
+      <UsernameField
+        label="First username"
+        site={serviceNames[choiceA.service]}
+        onChange={setA}
+        value={a}
+      />
+      <ServiceChoice legend="Second person’s site" {...choiceB} />
+      <UsernameField
+        label="Second username"
+        site={serviceNames[choiceB.service]}
+        onChange={setB}
+        value={b}
+      />
     </StartPage>
   );
 }

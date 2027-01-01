@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +79,13 @@ function renderAt(path: string) {
   );
 }
 
+function site(legend: string, name: string) {
+  return within(screen.getByRole("group", { name: legend })).getByRole(
+    "radio",
+    { name }
+  );
+}
+
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.spyOn(api, "features").mockResolvedValue({
@@ -93,12 +106,15 @@ describe("card pages", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Get your card" }));
     expect(await screen.findByText("The Overthinker")).toBeInTheDocument();
-    expect(create.mock.calls[0]?.[0]).toBe("alice");
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      username: "alice",
+      service: "mal",
+    });
     expect(screen.getByText("Hidden Gem")).toBeInTheDocument();
     expect(screen.getByText(/The average is 6\.1/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Compare with a friend" })
-    ).toHaveAttribute("href", "/match?a=alice");
+    ).toHaveAttribute("href", "/match?a=alice&service=mal");
 
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
@@ -133,11 +149,13 @@ describe("card pages", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("private");
   });
 
-  it("prefills the first name and compares two lists", async () => {
+  it("prefills the first name and site and compares two lists", async () => {
     const create = vi.spyOn(api, "createCompat").mockResolvedValue(compat);
     vi.spyOn(api, "savedCard").mockResolvedValue(compat);
-    renderAt("/match?a=alice");
+    renderAt("/match?a=alice&service=anilist");
     expect(screen.getByLabelText("First username")).toHaveValue("alice");
+    expect(site("First person’s site", "AniList")).toBeChecked();
+    expect(site("Second person’s site", "MyAnimeList")).toBeChecked();
     fireEvent.change(screen.getByLabelText("Second username"), {
       target: { value: "bob" },
     });
@@ -145,7 +163,12 @@ describe("card pages", () => {
       screen.getByRole("button", { name: "Check compatibility" })
     );
     expect(await screen.findByText("64% match")).toBeInTheDocument();
-    expect(create.mock.calls[0]?.[0]).toEqual({ a: "alice", b: "bob" });
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      a: "alice",
+      b: "bob",
+      a_service: "anilist",
+      b_service: "mal",
+    });
     expect(screen.getByText("Watch together")).toBeInTheDocument();
   });
 
@@ -156,5 +179,55 @@ describe("card pages", () => {
     expect(
       screen.getByRole("link", { name: "Make a new one" })
     ).toHaveAttribute("href", "/card");
+  });
+
+  it("sends the chosen site and keeps the typed name when it changes", async () => {
+    const create = vi.spyOn(api, "createCard").mockResolvedValue({
+      ...card,
+      card: card.card && { ...card.card, service: "anilist" },
+    });
+    renderAt("/card");
+    const input = screen.getByLabelText("Username");
+    expect(input).toHaveAttribute("placeholder", "MyAnimeList username");
+    fireEvent.change(input, { target: { value: "alice" } });
+    fireEvent.click(screen.getByRole("radio", { name: "AniList" }));
+    expect(input).toHaveValue("alice");
+    expect(input).toHaveAttribute("placeholder", "AniList username");
+    fireEvent.click(screen.getByRole("button", { name: "Get your card" }));
+    expect(
+      await screen.findByRole("link", { name: "Compare with a friend" })
+    ).toHaveAttribute("href", "/match?a=alice&service=anilist");
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      username: "alice",
+      service: "anilist",
+    });
+  });
+
+  it("treats an unknown site in the link as MyAnimeList", () => {
+    renderAt("/match?a=alice&service=other");
+    expect(site("First person’s site", "MyAnimeList")).toBeChecked();
+  });
+
+  it("uses AniList without a choice when MyAnimeList is off", async () => {
+    vi.spyOn(api, "features").mockResolvedValue({
+      natural_language: false,
+      mal_username_import: false,
+    });
+    const create = vi.spyOn(api, "createCompat").mockResolvedValue(compat);
+    renderAt("/match?a=alice&service=mal");
+    await waitFor(() => expect(screen.queryByRole("radio")).toBeNull());
+    fireEvent.change(screen.getByLabelText("Second username"), {
+      target: { value: "bob" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check compatibility" })
+    );
+    expect(await screen.findByText("64% match")).toBeInTheDocument();
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      a: "alice",
+      b: "bob",
+      a_service: "anilist",
+      b_service: "anilist",
+    });
   });
 });

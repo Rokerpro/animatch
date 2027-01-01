@@ -81,7 +81,7 @@ class ListEntryResponse(BaseSchema):
     status: ListStatus
     rating: int | None
     progress: int
-    source: Literal["manual", "mal_import"]
+    source: Literal["manual", "mal_import", "anilist_import"]
     added_at: datetime
     updated_at: datetime
 

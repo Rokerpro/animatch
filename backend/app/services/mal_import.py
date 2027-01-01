@@ -32,11 +32,13 @@ STATUS_MAP = {
 
 @dataclass(frozen=True)
 class MALAnime:
-    mal_id: int
+    mal_id: int | None
     title: str
     status: str
     rating: int | None
     progress: int = 0
+    # Set instead of mal_id on AniList entries, whose ids are the catalog's own.
+    anime_id: int | None = None
 
 
 def _bad_request(message: str) -> HTTPException:

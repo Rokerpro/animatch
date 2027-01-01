@@ -455,7 +455,7 @@ export function QuizPage() {
                       }
                       type="button"
                     >
-                      Import a file
+                      Import your list
                     </button>
                   </div>
                 </>
@@ -532,7 +532,7 @@ export function QuizPage() {
           nextPath="/import"
           onClose={() => setShowImportPrompt(false)}
           title="Sign in to import your list"
-          message="Sign in or create an account to import your MyAnimeList export."
+          message="Sign in or create an account to import your list from MyAnimeList or AniList."
         />
       )}
     </section>

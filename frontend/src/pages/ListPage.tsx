@@ -144,7 +144,7 @@ export function ListPage() {
         </div>
         <div className="page-header-aside list-heading-actions">
           <Link className="text-link" to="/import">
-            Import from MyAnimeList
+            Import your list
           </Link>
           <details className="list-export">
             <summary>
@@ -314,7 +314,7 @@ export function ListPage() {
                 Take the quiz
               </Link>
               <Link className="secondary-action" to="/import">
-                Import from MyAnimeList
+                Import your list
               </Link>
             </div>
           </div>

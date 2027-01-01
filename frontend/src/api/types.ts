@@ -118,7 +118,10 @@ export interface UserResponse {
   created_at: string;
   email_verified_at?: string | null;
 }
+export type ListService = "mal" | "anilist";
 export interface TasteCardData {
+  // Cards saved before AniList support have no service.
+  service?: ListService;
   username: string;
   archetype: string;
   tagline: string;
@@ -136,6 +139,8 @@ export interface TasteCardData {
 export interface CompatData {
   usernameA: string;
   usernameB: string;
+  serviceA?: ListService;
+  serviceB?: ListService;
   match: number;
   summary: string;
   sharedCount: number;
@@ -210,7 +215,7 @@ export interface ListEntryResponse {
   status: ListStatus;
   rating: number | null;
   progress: number;
-  source: "manual" | "mal_import";
+  source: "manual" | "mal_import" | "anilist_import";
   addedAt: string;
   updatedAt: string;
 }

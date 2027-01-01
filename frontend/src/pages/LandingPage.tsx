@@ -4,7 +4,6 @@ import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAnimeDetail } from "../api/hooks";
-import { useFeatures } from "../api/useFeatures";
 import { useAuth } from "../auth/useAuth";
 import { PageTitle } from "../components/PageTitle";
 import { PosterImage } from "../components/PosterImage";
@@ -214,7 +213,6 @@ export function LandingPage() {
 function LandingHome() {
   const { loved, next, reason } = HERO_PAIR;
   const glow = useCover(next).color;
-  const cardsEnabled = useFeatures().data?.mal_username_import === true;
   return (
     <div className="landing-page" style={{ "--cover": glow } as CSSProperties}>
       <section className="landing-hero">
@@ -234,16 +232,14 @@ function LandingHome() {
               Take the quiz instead.
             </Link>
           </p>
-          {cardsEnabled && (
-            <div className="landing-cards">
-              <Link className="secondary-action" to="/card">
-                Get your Taste Card
-              </Link>
-              <Link className="text-link" to="/match">
-                Check compatibility
-              </Link>
-            </div>
-          )}
+          <div className="landing-cards">
+            <Link className="secondary-action" to="/card">
+              Get your Taste Card
+            </Link>
+            <Link className="text-link" to="/match">
+              Check compatibility
+            </Link>
+          </div>
         </div>
 
         <figure className="landing-showcase">
@@ -298,11 +294,11 @@ function LandingHome() {
         </div>
         <div className="strip-item">
           <div>
-            <h2 className="strip-title">Already on MyAnimeList?</h2>
+            <h2 className="strip-title">Already on MyAnimeList or AniList?</h2>
             <p className="muted">Bring your watch history into AniMatch.</p>
           </div>
           <Link className="secondary-action" to="/import">
-            Import from MyAnimeList
+            Import your list
           </Link>
         </div>
       </section>

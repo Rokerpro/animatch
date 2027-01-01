@@ -8,13 +8,13 @@ Name one anime you love and AniMatch finds shows with the same feel, then tells 
 
 AniMatch starts from one title you already love and ranks the rest of the catalog by how much it shares with it (genres, tags, themes). The reason is shown next to every result, so you can judge a suggestion yourself.
 
-The same engine also works from a short quiz, from your own ratings, or from your MyAnimeList history. An AI layer only turns free text such as "cozy but short" into filters. The ranking itself is plain, inspectable code.
+The same engine also works from a short quiz, from your own ratings, or from your MyAnimeList or AniList history. An AI layer only turns free text such as "cozy but short" into filters. The ranking itself is plain, inspectable code.
 
 What it does today:
 
 - **Similar titles.** Pick an anime you liked and get ranked matches, each with a "why this was recommended" line built from shared genres, tags and themes.
 - **Mood quiz.** A short quiz for when you can't think of a title.
-- **Taste profile.** Rate titles 1-10 or import your MyAnimeList list (username or XML export) and get a personal "For you" page.
+- **Taste profile.** Rate titles 1-10 or import your list from MyAnimeList (username or XML export) or AniList (username) and get a personal "For you" page.
 - **Natural-language box.** Type something like "cozy but short" and a Gemini model turns it into filters. Limited to a few requests per user per week.
 - **Mature content stays hidden by default.** The server filters it out. The UI toggle only asks the server to stop doing that.
 
@@ -79,7 +79,7 @@ Open http://localhost:5173. The API runs on http://localhost:8000 (health check 
 ### Optional features
 
 - **Natural-language box:** put a key from Google AI Studio in `GEMINI_API_KEY`. The default limit is 3 requests per user per 7 days, set by `NL_WEEKLY_LIMIT`.
-- **MAL username import:** register an app at https://myanimelist.net/apiconfig and put its Client ID in `MAL_CLIENT_ID`. Without it, users can still upload a MAL XML export.
+- **MAL username import:** register an app at https://myanimelist.net/apiconfig and put its Client ID in `MAL_CLIENT_ID`. Without it, users can still upload a MAL XML export or use an AniList username, which needs no key.
 - **Google sign-in:** see the next section.
 
 ### Google OAuth (optional)

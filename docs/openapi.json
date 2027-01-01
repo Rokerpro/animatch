@@ -2306,7 +2306,7 @@
           "list"
         ],
         "summary": "Import Mal Username",
-        "description": "Imports a public MyAnimeList anime list by username through the official MAL API. Matching, skipping and `dry_run` behave exactly like the XML import.",
+        "description": "Imports a public MyAnimeList or AniList anime list by username. Skipping and `dry_run` behave exactly like the XML import. MyAnimeList entries match by MAL ID; AniList entries match by catalog ID and are marked with source `anilist_import`.",
         "operationId": "import_mal_username_api_list_import_username_post",
         "parameters": [
           {
@@ -2412,7 +2412,7 @@
             }
           },
           "404": {
-            "description": "Unknown MAL username.",
+            "description": "Unknown username.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2432,7 +2432,7 @@
             }
           },
           "400": {
-            "description": "The MyAnimeList list is private or empty.",
+            "description": "The list is private or empty.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2452,7 +2452,7 @@
             }
           },
           "502": {
-            "description": "MyAnimeList failed.",
+            "description": "MyAnimeList or AniList failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2462,7 +2462,7 @@
             }
           },
           "503": {
-            "description": "No MAL client ID is configured.",
+            "description": "No MAL client ID is configured, or AniList is busy.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3622,7 +3622,7 @@
           "cards"
         ],
         "summary": "Create Card",
-        "description": "Build a taste card from a public MAL list, or return one from the last day.",
+        "description": "Build a taste card from a public list, or return one from the last day.",
         "operationId": "create_card_api_cards_post",
         "requestBody": {
           "content": {
@@ -3664,7 +3664,7 @@
           "cards"
         ],
         "summary": "Create Compat",
-        "description": "Compare two public MAL lists, or return a comparison from the last day.",
+        "description": "Compare two public lists, or return a comparison from the last day.",
         "operationId": "create_compat_api_compat_post",
         "requestBody": {
           "content": {
@@ -4368,18 +4368,27 @@
       },
       "CardRequest": {
         "properties": {
-          "mal_username": {
+          "username": {
             "type": "string",
-            "maxLength": 16,
+            "maxLength": 20,
             "minLength": 2,
             "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Mal Username"
+            "title": "Username"
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "Service",
+            "default": "mal"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "mal_username"
+          "username"
         ],
         "title": "CardRequest"
       },
@@ -4392,6 +4401,24 @@
           "usernameB": {
             "type": "string",
             "title": "Usernameb"
+          },
+          "serviceA": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "Servicea",
+            "default": "mal"
+          },
+          "serviceB": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "Serviceb",
+            "default": "mal"
           },
           "match": {
             "type": "integer",
@@ -4448,17 +4475,35 @@
         "properties": {
           "a": {
             "type": "string",
-            "maxLength": 16,
+            "maxLength": 20,
             "minLength": 2,
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "A"
           },
           "b": {
             "type": "string",
-            "maxLength": 16,
+            "maxLength": 20,
             "minLength": 2,
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "B"
+          },
+          "a_service": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "A Service",
+            "default": "mal"
+          },
+          "b_service": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "B Service",
+            "default": "mal"
           }
         },
         "additionalProperties": false,
@@ -4861,7 +4906,8 @@
             "type": "string",
             "enum": [
               "manual",
-              "mal_import"
+              "mal_import",
+              "anilist_import"
             ],
             "title": "Source"
           },
@@ -5007,7 +5053,7 @@
           "total_entries": {
             "type": "integer",
             "title": "Total Entries",
-            "description": "Number of anime entries in the XML, including duplicate MAL IDs."
+            "description": "Number of anime entries in the import. MyAnimeList duplicates are counted, AniList duplicates are not."
           },
           "to_import": {
             "type": "integer",
@@ -5022,7 +5068,7 @@
           "unmatched_count": {
             "type": "integer",
             "title": "Unmatched Count",
-            "description": "Anime MAL IDs not found in the local catalog."
+            "description": "Anime not found in the local catalog."
           },
           "unmatched": {
             "items": {
@@ -5050,8 +5096,16 @@
             "title": "Title"
           },
           "mal_id": {
-            "type": "integer",
-            "title": "Mal Id"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mal Id",
+            "description": "Null for AniList entries."
           }
         },
         "type": "object",
@@ -5065,11 +5119,20 @@
         "properties": {
           "username": {
             "type": "string",
-            "maxLength": 16,
+            "maxLength": 20,
             "minLength": 2,
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Username",
-            "description": "Public MyAnimeList username."
+            "description": "Username on the chosen service."
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "Service",
+            "default": "mal"
           }
         },
         "additionalProperties": false,
@@ -5892,6 +5955,15 @@
           "username": {
             "type": "string",
             "title": "Username"
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "mal",
+              "anilist"
+            ],
+            "title": "Service",
+            "default": "mal"
           },
           "archetype": {
             "type": "string",

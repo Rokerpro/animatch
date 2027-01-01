@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -36,6 +36,7 @@ from app.schemas.mal_import import (
     MALUnmatchedEntry,
     MALUsernameImportRequest,
 )
+from app.services.anilist_list import fetch_anilist_anime_list
 from app.services.mal_api import fetch_user_anime_list
 from app.services.mal_import import (
     MAX_COMPRESSED_BYTES,
@@ -399,25 +400,32 @@ async def _import_mal_entries(
     parsed_entries: list[MALAnime],
     dry_run: bool,
 ) -> MALImportResponse:
-    """Match MAL entries to the catalog by MAL ID and add the new ones."""
-    mal_ids = [entry.mal_id for entry in parsed_entries]
+    """Match entries by MAL ID, or AniList entries by catalog ID, and add the new ones."""
+    mal_ids = [e.mal_id for e in parsed_entries if e.mal_id is not None]
+    anime_ids = [e.anime_id for e in parsed_entries if e.anime_id is not None]
     catalog_result = await db.execute(
-        select(Anime).where(Anime.id_mal.in_(mal_ids)).order_by(Anime.id)
+        select(Anime)
+        .where(or_(Anime.id_mal.in_(mal_ids), Anime.id.in_(anime_ids)))
+        .order_by(Anime.id)
     )
+    catalog_by_id: dict[int, Anime] = {}
     catalog_by_mal_id: dict[int, Anime] = {}
     for anime in catalog_result.scalars().all():
+        catalog_by_id[anime.id] = anime
         if anime.id_mal is not None:
             catalog_by_mal_id.setdefault(anime.id_mal, anime)
 
-    matched_anime_ids = [
-        catalog_by_mal_id[item.mal_id].id
+    matches = [
+        (
+            item,
+            catalog_by_id.get(item.anime_id) or catalog_by_mal_id.get(item.mal_id),
+        )
         for item in parsed_entries
-        if item.mal_id in catalog_by_mal_id
     ]
     existing_result = await db.execute(
         select(ListEntry.anime_id).where(
             ListEntry.user_id == user.id,
-            ListEntry.anime_id.in_(matched_anime_ids),
+            ListEntry.anime_id.in_([anime.id for _, anime in matches if anime]),
         )
     )
     existing_ids = set(existing_result.scalars().all())
@@ -425,8 +433,7 @@ async def _import_mal_entries(
     to_create: list[ListEntry] = []
     unmatched: list[MALUnmatchedEntry] = []
     skipped_existing = 0
-    for item in parsed_entries:
-        anime = catalog_by_mal_id.get(item.mal_id)
+    for item, anime in matches:
         if anime is None:
             unmatched.append(MALUnmatchedEntry(title=item.title, mal_id=item.mal_id))
         elif anime.id in existing_ids:
@@ -448,7 +455,9 @@ async def _import_mal_entries(
                             else min(item.progress, anime.episodes)
                         )
                     ),
-                    source="mal_import",
+                    source=(
+                        "mal_import" if item.anime_id is None else "anilist_import"
+                    ),
                 )
             )
 
@@ -533,20 +542,24 @@ async def import_mal_list(
         **LIST_ERRORS,
         400: {
             "model": ApiErrorResponse,
-            "description": "The MyAnimeList list is private or empty.",
+            "description": "The list is private or empty.",
         },
-        404: {"model": ApiErrorResponse, "description": "Unknown MAL username."},
+        404: {"model": ApiErrorResponse, "description": "Unknown username."},
         413: IMPORT_ERRORS[413],
-        502: {"model": ApiErrorResponse, "description": "MyAnimeList failed."},
+        502: {
+            "model": ApiErrorResponse,
+            "description": "MyAnimeList or AniList failed.",
+        },
         503: {
             "model": ApiErrorResponse,
-            "description": "No MAL client ID is configured.",
+            "description": "No MAL client ID is configured, or AniList is busy.",
         },
     },
     description=(
-        "Imports a public MyAnimeList anime list by username through the official "
-        "MAL API. Matching, skipping and `dry_run` behave exactly like the XML "
-        "import."
+        "Imports a public MyAnimeList or AniList anime list by username. Skipping "
+        "and `dry_run` behave exactly like the XML import. MyAnimeList entries match "
+        "by MAL ID; AniList entries match by catalog ID and are marked with source "
+        "`anilist_import`."
     ),
 )
 async def import_mal_username(
@@ -556,8 +569,13 @@ async def import_mal_username(
     _: Annotated[None, Depends(verify_csrf)],
     options: Annotated[MALImportOptions, Query()],
 ) -> MALImportResponse:
-    """Import new entries from a public MAL list using only catalog MAL IDs."""
-    total_entries, parsed_entries = await fetch_user_anime_list(payload.username)
+    """Import new entries from a public MyAnimeList or AniList list."""
+    fetch = (
+        fetch_anilist_anime_list
+        if payload.service == "anilist"
+        else fetch_user_anime_list
+    )
+    total_entries, parsed_entries = await fetch(payload.username)
     return await _import_mal_entries(
         db, current_user, total_entries, parsed_entries, options.dry_run
     )
