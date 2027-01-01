@@ -35,7 +35,7 @@ from app.services.maturity import (
 )
 from app.services.rec_events import action_row, record_events
 from app.services.seasons import load_seasons
-from app.services.title_search import normalized_title_column, title_search_clause
+from app.services.title_search import normalized_title_column, title_filter_clause
 
 router = APIRouter(
     tags=["anime"],
@@ -172,18 +172,9 @@ async def list_anime(
 
     # 1. Title search
     clean_q = normalize_title_search(q)
-    if clean_q:
-        fts_clause = title_search_clause(clean_q, db.get_bind().dialect.name)
-        if fts_clause is not None:
-            query = query.where(fts_clause)
-        else:
-            # Fallback substring if no valid alphanumeric tokens
-            ilike_pat = f"%{clean_q}%"
-            query = query.where(
-                (Anime.title_romaji.ilike(ilike_pat))
-                | (Anime.title_english.ilike(ilike_pat))
-                | (Anime.title_native.ilike(ilike_pat))
-            )
+    title_clause = title_filter_clause(q, db.get_bind().dialect.name)
+    if title_clause is not None:
+        query = query.where(title_clause)
 
     # 2. Mature content server-side exclusion
     if not include_mature:

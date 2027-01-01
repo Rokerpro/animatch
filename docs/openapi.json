@@ -1730,6 +1730,25 @@
         "operationId": "get_list_api_list_get",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search across title fields and synonyms",
+              "title": "Q"
+            },
+            "description": "Search across title fields and synonyms"
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -3353,6 +3372,112 @@
                     "$ref": "#/components/schemas/RecResult"
                   },
                   "title": "Response Get My Recommendations Api Recs Me Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recs/pick": {
+      "get": {
+        "tags": [
+          "recommendations"
+        ],
+        "summary": "Pick From Planning",
+        "description": "Pick one title to watch from the user's planning list, or null if none fits.\n\nUnreleased titles and titles marked \"not interested\" are never picked.",
+        "operationId": "pick_from_planning_api_recs_pick_get",
+        "parameters": [
+          {
+            "name": "seen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Anime IDs already shown, oldest first. Once every title has been shown, picks start over.",
+              "title": "Seen"
+            },
+            "description": "Anime IDs already shown, oldest first. Once every title has been shown, picks start over."
+          },
+          {
+            "name": "includeMature",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includemature"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RecResult"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Pick From Planning Api Recs Pick Get"
                 }
               }
             }

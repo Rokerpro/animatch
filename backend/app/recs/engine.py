@@ -53,7 +53,8 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
+import random
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -93,6 +94,13 @@ logger = logging.getLogger(__name__)
 
 # Plain documented constant for dropped titles (scale is [-1, 1] after normalization)
 DROPPED_WEIGHT: float = -1.0
+
+# "Pick one for me" draws at random from this many of the best planned titles.
+PLANNED_PICK_POOL = 5
+PLANNED_NO_TASTE_REASON = (
+    "Chosen from your planning list by score and popularity. "
+    "Rate titles you finish to get picks that match your taste."
+)
 
 
 class MatureSeedError(Exception):
@@ -1197,6 +1205,32 @@ def recommend_from_quiz(
     return results
 
 
+def _liked_seeds(user_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Completed titles the user rated 7 or higher."""
+    return [
+        item
+        for item in user_items
+        if (item.get("status") or "").lower() == "completed"
+        and (item.get("rating") or 0) >= 7.0
+    ]
+
+
+def _top_seed_titles(
+    liked_seeds: list[dict[str, Any]], taste_vec: np.ndarray, index: VectorIndex
+) -> list[str]:
+    """Names of the three liked titles closest to the user's taste."""
+    seed_tuples = []
+    for s in liked_seeds:
+        sid = s.get("anime_id") or s.get("id")
+        srec = index.get(sid)
+        svec = index.vec(sid)
+        if srec and svec is not None:
+            sim = float(svec @ taste_vec)
+            seed_tuples.append((sim, srec.title))
+    seed_tuples.sort(key=lambda x: -x[0])
+    return [t for _, t in seed_tuples[:3]]
+
+
 def recommend_from_profile(
     user_items: list[dict[str, Any]],
     n: int = settings.REC_DEFAULT_N,
@@ -1314,24 +1348,8 @@ def recommend_from_profile(
     selected_indices = mmr_rerank(collapsed_cand_indices, collapsed_scores, index, n)
 
     # Collect top-3 liked seed titles for explanations
-    liked_seeds = [
-        item
-        for item in user_items
-        if (item.get("status") or "").lower() == "completed"
-        and (item.get("rating") or 0) >= 7.0
-    ]
-    top_seed_titles: list[str] = []
-    if liked_seeds:
-        seed_tuples = []
-        for s in liked_seeds:
-            sid = s.get("anime_id") or s.get("id")
-            srec = index.get(sid)
-            svec = index.vec(sid)
-            if srec and svec is not None:
-                sim = float(svec @ taste_vec)
-                seed_tuples.append((sim, srec.title))
-        seed_tuples.sort(key=lambda x: -x[0])
-        top_seed_titles = [t for _, t in seed_tuples[:3]]
+    liked_seeds = _liked_seeds(user_items)
+    top_seed_titles = _top_seed_titles(liked_seeds, taste_vec, index)
 
     liked_seed_records = [
         index.get(item.get("anime_id") or item.get("id"))
@@ -1400,6 +1418,87 @@ def recommend_from_profile(
         )
 
     return results
+
+
+def pick_planned(
+    planned_ids: Iterable[int],
+    seen_ids: list[int],
+    user_items: list[dict[str, Any]],
+    include_mature: bool,
+    quiz_prior_vec: np.ndarray | None,
+    index: VectorIndex,
+) -> RecResult | None:
+    """Pick one released planned title at random from the best taste matches.
+
+    Skips titles in ``seen_ids`` (oldest first) until every title has been shown.
+    Any format is allowed, because the user planned these titles on purpose.
+    """
+    candidates = [
+        index.id_to_idx[anime_id]
+        for anime_id in planned_ids
+        if (rec := index.get(anime_id)) is not None
+        and (include_mature or not rec.is_mature)
+        and (rec.status or "").upper() != "NOT_YET_RELEASED"
+    ]
+    if not candidates:
+        return None
+
+    scores = np.array([index.records[i].quality_pct for i in candidates])
+    taste_vec = build_taste_vector(user_items, quiz_prior_vec, index)
+    has_taste = bool(np.any(taste_vec != 0))
+    if has_taste:
+        relevance = _relevance_scores(index.matrix[candidates] @ taste_vec)
+        scores = compute_final_score(relevance, scores)
+    ranked = [candidates[i] for i in np.argsort(-scores, kind="stable")]
+
+    unseen = [i for i in ranked if index.records[i].id not in seen_ids]
+    if not unseen:
+        # Everything was shown: start over, without repeating the latest pick.
+        unseen = [i for i in ranked if index.records[i].id != seen_ids[-1]] or ranked
+    picked = random.choice(unseen[:PLANNED_PICK_POOL])
+
+    rec = index.records[picked]
+    result = RecResult(
+        id=rec.id,
+        title=rec.title,
+        cover_image=rec.cover_image,
+        cover_color=rec.cover_color,
+        format=rec.format,
+        status=rec.status,
+        episodes=rec.episodes,
+        duration=rec.duration,
+        year=rec.season_year,
+        score=rec.average_score,
+        popularity=rec.popularity,
+        is_adult=rec.is_adult,
+        genres=rec.genres,
+        reason=PLANNED_NO_TASTE_REASON,
+    )
+    if not has_taste:
+        return result
+
+    similarity = float(index.matrix[picked] @ taste_vec)
+    # Naming liked titles would be untrue for a pick that is unlike them.
+    seeds = (
+        _top_seed_titles(_liked_seeds(user_items), taste_vec, index)
+        if similarity > 0
+        else []
+    )
+    explanation = build_explanation(
+        query_vec=taste_vec,
+        item_vec=index.matrix[picked],
+        index=index,
+        item_record=rec,
+        seed_titles=seeds,
+    )
+    result.reason = explanation.reason
+    result.similarity = min(max(similarity, 0.0), 1.0)
+    result.explanation = ExplanationSchema(
+        shared_genres=explanation.shared_genres,
+        shared_tags=explanation.shared_tags,
+        seed_titles=explanation.seed_titles,
+    )
+    return result
 
 
 def recommend_together(

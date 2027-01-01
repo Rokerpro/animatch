@@ -5,6 +5,7 @@ Endpoints:
 - POST /api/recs/quiz: Takes quiz answers, generates recommendations, and stores quiz prior for logged-in users.
 - GET /api/recs/similar/{anime_id}: Seed similarity recommendations (pure for logged-out, blended for logged-in).
 - GET /api/recs/me: Personalised recommendations based on user profile.
+- GET /api/recs/pick: One title to watch from the user's planning list.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from app.models.user import User
 from app.recs.engine import (
     MatureSeedError,
     build_taste_vector,
+    pick_planned,
     recommend_from_profile,
     recommend_from_quiz,
     recommend_from_start,
@@ -55,7 +57,7 @@ from app.recs.schemas import (
     UnderstoodQuizAnswer,
     UnderstoodSeedTitle,
 )
-from app.recs.vectors import get_index, get_index_version
+from app.recs.vectors import VectorIndex, get_index, get_index_version
 from app.schemas.errors import ApiErrorResponse
 from app.services.natural_language import (
     GeminiUnavailable,
@@ -538,35 +540,17 @@ async def _log_similar(
         )
 
 
-@router.get("/recs/me", response_model=list[RecResult])
-async def get_my_recommendations(
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    n: Annotated[int, Query(ge=1, le=50)] = settings.REC_DEFAULT_N,
-    include_mature: Annotated[bool, Query(alias="includeMature")] = False,
-) -> list[RecResult]:
-    """Personalised recommendations for the authenticated user based on their list.
-
-    Builds recommendations from:
-    - Saved taste profile (quiz_answers and liked_ids via the same logic as /api/recs/start)
-    - User's ratings on their list (completed with rating)
-    - Blended with n/(n+10) weighting, centered on user's own mean
-    - Excludes everything already on their list
-    - With no profile and no ratings, returns empty list with clear message (no popular fallback)
-    """
-    index = get_index()
-    if index.is_empty():
-        return []
-
-    effective_mature = include_mature or current_user.show_mature
-
+async def _load_taste_signal(
+    db: AsyncSession, user: User, index: VectorIndex
+) -> tuple[list[dict[str, Any]], np.ndarray | None]:
+    """Return the user's list, feedback and liked titles as engine items, and the quiz prior."""
     # Get user's list entries
-    stmt = select(ListEntry).where(ListEntry.user_id == current_user.id)
+    stmt = select(ListEntry).where(ListEntry.user_id == user.id)
     result = await db.execute(stmt)
     list_entries = result.scalars().all()
 
     # Build user_items from list entries (only completed with rating, and dropped)
-    user_items = []
+    user_items: list[dict[str, Any]] = []
     for entry in list_entries:
         item = {
             "anime_id": entry.anime_id,
@@ -579,8 +563,8 @@ async def get_my_recommendations(
     # Get quiz prior from taste_profile (if any)
     quiz_prior = None
     liked_ids = []
-    if current_user.taste_profile:
-        tp = current_user.taste_profile
+    if user.taste_profile:
+        tp = user.taste_profile
         if "quiz_prior_vec" in tp:
             quiz_prior = np.array(tp["quiz_prior_vec"], dtype=np.float32)
         elif tp.get("quiz_answers"):
@@ -588,7 +572,7 @@ async def get_my_recommendations(
         liked_ids = tp.get("liked_ids", [])
 
     listed_ids = {item["anime_id"] for item in user_items}
-    hidden_ids = await load_hidden_ids(db, current_user.id)
+    hidden_ids = await load_hidden_ids(db, user.id)
     user_items.extend(
         {"anime_id": anime_id, "status": "dropped"}
         for anime_id in hidden_ids
@@ -611,6 +595,32 @@ async def get_my_recommendations(
         for record in index.records
         if record.franchise_id in liked_franchises and record.id not in excluded_ids
     )
+    return user_items, quiz_prior
+
+
+@router.get("/recs/me", response_model=list[RecResult])
+async def get_my_recommendations(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    n: Annotated[int, Query(ge=1, le=50)] = settings.REC_DEFAULT_N,
+    include_mature: Annotated[bool, Query(alias="includeMature")] = False,
+) -> list[RecResult]:
+    """Personalised recommendations for the authenticated user based on their list.
+
+    Builds recommendations from:
+    - Saved taste profile (quiz_answers and liked_ids via the same logic as /api/recs/start)
+    - User's ratings on their list (completed with rating)
+    - Blended with n/(n+10) weighting, centered on user's own mean
+    - Excludes everything already on their list
+    - With no profile and no ratings, returns empty list with clear message (no popular fallback)
+    """
+    index = get_index()
+    if index.is_empty():
+        return []
+
+    effective_mature = include_mature or current_user.show_mature
+
+    user_items, quiz_prior = await _load_taste_signal(db, current_user, index)
 
     # If no profile and no ratings, return empty list with message
     has_ratings = any(
@@ -620,7 +630,10 @@ async def get_my_recommendations(
     )
     has_profile = bool(
         current_user.taste_profile
-        and (current_user.taste_profile.get("quiz_answers") or liked_ids)
+        and (
+            current_user.taste_profile.get("quiz_answers")
+            or current_user.taste_profile.get("liked_ids")
+        )
     )
 
     if not has_ratings and not has_profile:
@@ -653,6 +666,49 @@ async def get_my_recommendations(
         ),
     )
     return results
+
+
+@router.get("/recs/pick", response_model=RecResult | None)
+async def pick_from_planning(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    seen: Annotated[
+        list[int] | None,
+        Query(
+            max_length=200,
+            description="Anime IDs already shown, oldest first. Once every title has been shown, picks start over.",
+        ),
+    ] = None,
+    include_mature: Annotated[bool, Query(alias="includeMature")] = False,
+) -> RecResult | None:
+    """Pick one title to watch from the user's planning list, or null if none fits.
+
+    Unreleased titles and titles marked "not interested" are never picked.
+    """
+    index = get_index()
+    if index.is_empty():
+        return None
+
+    planned_ids = await db.scalars(
+        select(ListEntry.anime_id).where(
+            ListEntry.user_id == current_user.id,
+            ListEntry.status == "planning",
+            ListEntry.anime_id.not_in(
+                select(RecFeedback.anime_id).where(
+                    RecFeedback.user_id == current_user.id
+                )
+            ),
+        )
+    )
+    user_items, quiz_prior = await _load_taste_signal(db, current_user, index)
+    return pick_planned(
+        planned_ids.all(),
+        seen or [],
+        user_items,
+        include_mature or current_user.show_mature,
+        quiz_prior,
+        index,
+    )
 
 
 @router.get("/recs/feedback", response_model=RecFeedbackResponse)

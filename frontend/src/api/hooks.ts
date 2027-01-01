@@ -58,6 +58,16 @@ export const useList = (params: ListParams, enabled = true) =>
     enabled,
     placeholderData: (previous) => previous,
   });
+/** A new `seen` list asks for a new title; the current one never changes itself. */
+export const usePlanningPick = (seen: number[], mature: boolean) =>
+  useQuery({
+    queryKey: ["planning-pick", mature, seen] as const,
+    queryFn: () => api.planningPick(seen, mature),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    placeholderData: (previous) => previous,
+  });
 export const useListStats = (mature: boolean, enabled = true) =>
   useQuery({
     queryKey: ["list-stats", mature] as const,
