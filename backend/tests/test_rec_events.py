@@ -99,8 +99,9 @@ async def test_similar_logs_cached_results_for_signed_in_user(
     await client.get("/api/recs/similar/16498")  # fills the anonymous cache
     await register_user("ev-similar@example.com")
     shown = [r["id"] for r in (await client.get("/api/recs/similar/16498")).json()]
-    logged = [e.anime_id for e in await events(db_session) if e.surface == "similar"]
-    assert logged == shown
+    logged = [e for e in await events(db_session) if e.surface == "similar"]
+    assert [e.anime_id for e in logged] == shown
+    assert {e.value for e in logged} == {"16498"}  # the title they were shown for
 
 
 @pytest.mark.asyncio

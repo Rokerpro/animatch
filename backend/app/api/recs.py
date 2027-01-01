@@ -488,7 +488,7 @@ async def get_similar_anime(
         cache_key = (get_index_version(), anime_id, n, effective_mature)
         cached = _similar_cache.get(cache_key)
         if cached is not None:
-            await _log_similar(db, current_user, *cached)
+            await _log_similar(db, current_user, anime_id, *cached)
             return cached[0]
 
     scorer = get_ml_scorer()
@@ -514,12 +514,16 @@ async def get_similar_anime(
     engine_version = scorer.engine_version() if scorer else settings.REC_ENGINE_VERSION
     if cache_key is not None:
         _similar_cache.set(cache_key, (results, engine_version))
-    await _log_similar(db, current_user, results, engine_version)
+    await _log_similar(db, current_user, anime_id, results, engine_version)
     return results
 
 
 async def _log_similar(
-    db: AsyncSession, user: User | None, results: list[RecResult], engine_version: str
+    db: AsyncSession,
+    user: User | None,
+    seed_id: int,
+    results: list[RecResult],
+    engine_version: str,
 ) -> None:
     if user is not None:
         await record_events(
@@ -529,6 +533,7 @@ async def _log_similar(
                 "similar",
                 (r.id for r in results),
                 engine_version=engine_version,
+                seed_id=seed_id,
             ),
         )
 

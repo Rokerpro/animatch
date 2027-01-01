@@ -41,7 +41,7 @@ class RecEvent(Base):
     request_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     position: Mapped[int | None] = mapped_column(Integer, nullable=True)
     engine_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    # New status, rating or episode count, as text.
+    # New status, rating or episode count, as text. On similar impressions, the seed title's id.
     value: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

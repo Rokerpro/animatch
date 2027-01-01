@@ -115,6 +115,13 @@ async def _list_rows(db: AsyncSession, ids: set[int]) -> list[dict[str, Any]]:
     ]
 
 
+def _event_value(e: RecEvent, ids: set[int]) -> str | None:
+    """An impression's value is its seed title's id, left out like any other mature title."""
+    if e.event_type == "impression" and e.value and int(e.value) not in ids:
+        return None
+    return e.value
+
+
 async def _event_rows(db: AsyncSession, ids: set[int]) -> list[dict[str, Any]]:
     events = (await db.execute(select(RecEvent).order_by(RecEvent.id))).scalars()
     return [
@@ -126,7 +133,7 @@ async def _event_rows(db: AsyncSession, ids: set[int]) -> list[dict[str, Any]]:
             "request_id": e.request_id,
             "position": e.position,
             "engine_version": e.engine_version,
-            "value": e.value,
+            "value": _event_value(e, ids),
             "created_at": e.created_at.isoformat(),
         }
         for e in events
