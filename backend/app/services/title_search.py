@@ -3,7 +3,7 @@
 import re
 from difflib import SequenceMatcher
 
-from sqlalchemy import Text, and_, cast, func, select, text
+from sqlalchemy import Text, and_, cast, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -44,6 +44,23 @@ def title_search_clause(query: str | None, dialect: str) -> ColumnElement[bool] 
     return text(
         "anime.id IN (SELECT rowid FROM anime_fts " "WHERE anime_fts MATCH :match_q)"
     ).bindparams(match_q=expression)
+
+
+def title_filter_clause(query: str | None, dialect: str) -> ColumnElement[bool] | None:
+    """Filter for a ``q`` parameter, or None when it holds nothing to search for."""
+    cleaned = normalize_title_search(query)
+    if not cleaned:
+        return None
+    clause = title_search_clause(cleaned, dialect)
+    if clause is not None:
+        return clause
+    # Only search operators such as "and" are left: match them as a substring.
+    pattern = f"%{cleaned}%"
+    return or_(
+        Anime.title_romaji.ilike(pattern),
+        Anime.title_english.ilike(pattern),
+        Anime.title_native.ilike(pattern),
+    )
 
 
 def normalized_title_column(column):

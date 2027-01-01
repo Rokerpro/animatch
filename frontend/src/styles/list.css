@@ -84,7 +84,7 @@
 
 .list-status-tabs {
   display: flex;
-  max-width: 100%;
+  width: 100%;
   gap: 8px;
   padding: 3px;
   overflow-x: auto;
@@ -132,6 +132,74 @@
 
 .list-status-tab[aria-selected="true"] .list-tab-count {
   color: rgb(14 15 17 / 60%);
+}
+
+.list-search {
+  width: 320px;
+}
+
+.planning-pick {
+  padding: 24px;
+  margin-bottom: 32px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.planning-pick:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.planning-pick-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.planning-pick-head .icon-button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.planning-pick-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.planning-pick-cover {
+  width: 120px;
+  flex: none;
+  aspect-ratio: 2 / 3;
+}
+
+.planning-pick-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.planning-pick-copy p {
+  max-width: 60ch;
+}
+
+.planning-pick-copy .secondary-action {
+  margin-top: 20px;
+}
+
+.planning-pick-title {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: var(--text-21);
+  overflow-wrap: anywhere;
+  transition: color var(--ease);
+}
+
+.planning-pick-title:hover {
+  color: var(--muted);
 }
 
 /* Label and select share one pill: "Sort  Recently updated". */
@@ -355,7 +423,20 @@
     flex-direction: column;
   }
 
+  .list-search,
   .list-sort-control {
     width: 100%;
+  }
+
+  .planning-pick {
+    padding: 16px;
+  }
+
+  .planning-pick-body {
+    gap: 16px;
+  }
+
+  .planning-pick-cover {
+    width: 88px;
   }
 }

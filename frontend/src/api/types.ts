@@ -239,6 +239,7 @@ export interface ListStatusesResponse {
   items: ListAnimeStatus[];
 }
 export interface ListParams {
+  q?: string;
   status?: ListStatus;
   sort: ListSort;
   page: number;

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import {
   Link,
@@ -7,7 +7,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, getErrorMessage } from "../api/client";
 import { useList, useListStats } from "../api/hooks";
 import type { ListSort, ListStatus } from "../api/types";
 import { useAuth } from "../auth/useAuth";
@@ -19,9 +19,11 @@ import {
 } from "../components/ListControls";
 import { listStatusLabels, listStatuses } from "../components/listStatus";
 import { Pagination } from "../components/Pagination";
+import { PlanningPick } from "../components/PlanningPick";
 import { PosterImage } from "../components/PosterImage";
 import { ErrorState, PosterSkeleton } from "../components/RequestStates";
 import { PageTitle } from "../components/PageTitle";
+import { SearchInput } from "../components/SearchInput";
 import { cardMeta } from "../components/formatMeta";
 import "../styles/list.css";
 
@@ -39,6 +41,10 @@ export function ListPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const pickButtonRef = useRef<HTMLButtonElement>(null);
+  const [pickOpen, setPickOpen] = useState(false);
+  const q = params.get("q")?.trim() || undefined;
   const requestedStatus = params.get("status") as ListStatus | null;
   const selectedStatus = listStatuses.includes(requestedStatus as ListStatus)
     ? requestedStatus!
@@ -49,6 +55,7 @@ export function ListPage() {
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const list = useList(
     {
+      q,
       status: selectedStatus === "all" ? undefined : selectedStatus,
       sort,
       page,
@@ -101,30 +108,9 @@ export function ListPage() {
         <p>Redirecting to sign in…</p>
       </section>
     );
-  const title = <PageTitle lead="My List" />;
-  if (list.isLoading && !list.data)
-    return (
-      <section className="browse-page my-list-page">
-        <header className="page-header">{title}</header>
-        <PosterSkeleton count={12} />
-      </section>
-    );
-  if (list.isError || !list.data)
-    return (
-      <section className="browse-page my-list-page">
-        <header className="page-header">{title}</header>
-        <ErrorState
-          message={
-            list.error instanceof Error
-              ? list.error.message
-              : "Could not load your list."
-          }
-          onRetry={() => void list.refetch()}
-        />
-      </section>
-    );
 
-  const overallTotal = stats.data?.total ?? list.data.pageInfo.total;
+  const overallTotal =
+    stats.data?.total ?? (q ? undefined : list.data?.pageInfo.total);
   const tabCount = (value: ListStatus | "all") =>
     stats.data
       ? value === "all"
@@ -136,13 +122,27 @@ export function ListPage() {
     <section className="browse-page my-list-page">
       <header className="page-header">
         <div>
-          {title}
-          <p className="page-subtitle list-total">
-            {overallTotal} {overallTotal === 1 ? "title" : "titles"}. Track
-            episodes, rate what you finish.
-          </p>
+          <PageTitle lead="My List" />
+          {overallTotal !== undefined && (
+            <p className="page-subtitle list-total">
+              {overallTotal} {overallTotal === 1 ? "title" : "titles"}. Track
+              episodes, rate what you finish.
+            </p>
+          )}
         </div>
         <div className="page-header-aside list-heading-actions">
+          {Boolean(stats.data?.byStatus.planning) && (
+            <button
+              aria-controls={pickOpen ? "planning-pick" : undefined}
+              aria-expanded={pickOpen}
+              className="secondary-action"
+              onClick={() => setPickOpen((open) => !open)}
+              ref={pickButtonRef}
+              type="button"
+            >
+              Pick one for me
+            </button>
+          )}
           <Link className="text-link" to="/import">
             Import your list
           </Link>
@@ -162,6 +162,16 @@ export function ListPage() {
           </details>
         </div>
       </header>
+      {pickOpen && (
+        <PlanningPick
+          key={String(mature)}
+          mature={mature}
+          onClose={() => {
+            setPickOpen(false);
+            pickButtonRef.current?.focus();
+          }}
+        />
+      )}
       <div className="list-controls-row">
         <div
           aria-label="Filter list by status"
@@ -218,6 +228,14 @@ export function ListPage() {
             );
           })}
         </div>
+        <div className="list-search" ref={searchRef}>
+          <SearchInput
+            formLabel="Search my list"
+            label="Search your titles"
+            path="/list"
+            placeholder="Search my list"
+          />
+        </div>
         <label className="list-sort-control">
           <span>Sort</span>
           <select
@@ -237,7 +255,19 @@ export function ListPage() {
         id="my-list-panel"
         role="tabpanel"
       >
-        {list.data.items.length ? (
+        <p className="sr-only" role="status">
+          {q && list.data && !list.isPlaceholderData
+            ? `${list.data.pageInfo.total} ${list.data.pageInfo.total === 1 ? "title matches" : "titles match"} “${q}”`
+            : ""}
+        </p>
+        {list.isError ? (
+          <ErrorState
+            message={getErrorMessage(list.error, "Could not load your list.")}
+            onRetry={() => void list.refetch()}
+          />
+        ) : !list.data ? (
+          <PosterSkeleton count={12} />
+        ) : list.data.items.length ? (
           <>
             <ul aria-label="Your titles" className="my-list-rows">
               {list.data.items.map((entry) => (
@@ -302,6 +332,28 @@ export function ListPage() {
               )}
             />
           </>
+        ) : list.isPlaceholderData ? (
+          <div aria-busy="true" className="empty-recommendations">
+            <p>Loading titles…</p>
+          </div>
+        ) : q ? (
+          <div className="empty-recommendations">
+            <p>
+              {selectedStatus === "all"
+                ? `No titles in your list match “${q}”.`
+                : `No titles in ${listStatusLabels[selectedStatus]} match “${q}”.`}
+            </p>
+            <button
+              className="secondary-action"
+              onClick={() => {
+                setParam("q", null);
+                searchRef.current?.querySelector("input")?.focus();
+              }}
+              type="button"
+            >
+              Clear search
+            </button>
+          </div>
         ) : (
           <div className="empty-recommendations">
             <p>

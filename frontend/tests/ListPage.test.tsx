@@ -276,3 +276,145 @@ describe("episode progress", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("list search", () => {
+  it("searches from the first page, keeps filters and focus, and can be cleared", async () => {
+    vi.mocked(api.list).mockImplementation(async (params) =>
+      params.q ? response() : response(49, 3, true)
+    );
+    renderPage("/list?status=planning&sort=title&page=2");
+    await screen.findByText("Example", { selector: "a" });
+
+    const input = screen.getByRole("searchbox", { name: "Search your titles" });
+    input.focus();
+    fireEvent.change(input, { target: { value: "naruto " } });
+    expect(
+      await screen.findByText("No titles in Planning match “naruto”.")
+    ).toBeInTheDocument();
+    expect(api.list).toHaveBeenLastCalledWith({
+      q: "naruto",
+      status: "planning",
+      sort: "title",
+      page: 1,
+      pageSize: 24,
+      includeMature: true,
+    });
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("naruto ");
+    expect(screen.queryByText(/Take the quiz/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      await screen.findByText("Example", { selector: "a" })
+    ).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
+  });
+
+  it("keeps the current rows while a search loads and the field when it fails", async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(api.list).mockImplementation((params) =>
+      params.q
+        ? new Promise((_, reject) => {
+            fail = reject;
+          })
+        : Promise.resolve(response(1, 1, true))
+    );
+    renderPage();
+    await screen.findByText("Example", { selector: "a" });
+    const input = screen.getByRole("searchbox", { name: "Search your titles" });
+    input.focus();
+    fireEvent.change(input, { target: { value: "exa" } });
+    await waitFor(() =>
+      expect(api.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: "exa" })
+      )
+    );
+    expect(screen.getByText("Example", { selector: "a" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Loading anime")).not.toBeInTheDocument();
+
+    fail(new Error("Server is down"));
+    expect(await screen.findByText("Server is down")).toBeInTheDocument();
+    expect(input).toHaveFocus();
+  });
+});
+
+describe("pick one for me", () => {
+  const pick = (id: number) => ({
+    id,
+    title: `Pick ${id}`,
+    reason: `Reason ${id}`,
+  });
+
+  it("shows a pick, asks for unseen ones, starts over, and returns focus on close", async () => {
+    const planningPick = vi
+      .spyOn(api, "planningPick")
+      .mockResolvedValueOnce(pick(1))
+      .mockResolvedValueOnce(pick(2))
+      .mockResolvedValueOnce(pick(1))
+      .mockResolvedValueOnce(pick(2));
+    renderPage();
+    const open = await screen.findByRole("button", { name: "Pick one for me" });
+    fireEvent.click(open);
+
+    const panel = screen.getByRole("region", { name: "Picked from Planning" });
+    expect(panel).toHaveFocus();
+    const title = await screen.findByRole("link", { name: "Pick 1" });
+    expect(title).toHaveAttribute("href", "/anime/1");
+    expect(title.closest("[aria-live=polite]")).toHaveTextContent("Reason 1");
+    expect(planningPick).toHaveBeenLastCalledWith([], true);
+
+    for (const [next, seen] of [
+      [2, [1]],
+      [1, [1, 2]],
+      [2, [1]],
+    ] as const) {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Pick another" })
+      );
+      await screen.findByRole("link", { name: `Pick ${next}` });
+      expect(planningPick).toHaveBeenLastCalledWith(seen, true);
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Close pick" }));
+    expect(panel).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
+  });
+
+  it("explains an error, an empty result, and a single planned title", async () => {
+    vi.spyOn(api, "planningPick")
+      .mockRejectedValueOnce(new Error("Server is down"))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(pick(1));
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick one for me" })
+    );
+    expect(await screen.findByText("Server is down")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByText(/Nothing to pick right now/)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick another" })
+    );
+    expect(
+      await screen.findByText("This is the only planned title ready to pick.")
+    ).toBeInTheDocument();
+  });
+
+  it("is not offered without planned titles", async () => {
+    vi.mocked(api.listStats).mockResolvedValue({
+      total: 1,
+      byStatus: { planning: 0, completed: 1 },
+      ratedCount: 0,
+      meanRating: null,
+    } as Awaited<ReturnType<typeof api.listStats>>);
+    renderPage();
+    await screen.findByText(/^1 title\./);
+    expect(
+      screen.queryByRole("button", { name: "Pick one for me" })
+    ).not.toBeInTheDocument();
+  });
+});

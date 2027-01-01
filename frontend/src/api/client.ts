@@ -205,6 +205,11 @@ export const api = {
     }),
   myRecommendations: (includeMature: boolean) =>
     request<Recommendation[]>(`/api/recs/me?includeMature=${includeMature}`),
+  planningPick: (seen: number[], includeMature: boolean) => {
+    const query = new URLSearchParams({ includeMature: String(includeMature) });
+    seen.forEach((id) => query.append("seen", String(id)));
+    return request<Recommendation | null>(`/api/recs/pick?${query.toString()}`);
+  },
   hideRecommendation: async (animeId: number) => {
     const csrf = await api.csrf();
     return request<{ anime_ids: number[] }>(`/api/recs/feedback/${animeId}`, {
@@ -220,6 +225,7 @@ export const api = {
       includeMature: String(params.includeMature),
     });
     if (params.status) query.set("status", params.status);
+    if (params.q) query.set("q", params.q);
     return request<ListResponse>(`/api/list?${query.toString()}`);
   },
   listStats: (includeMature: boolean) =>

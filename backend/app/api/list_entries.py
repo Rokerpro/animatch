@@ -51,6 +51,7 @@ from app.services.maturity import (
     mature_anime_clause,
 )
 from app.services.rec_events import action_row, record_events
+from app.services.title_search import title_filter_clause
 
 router = APIRouter(tags=["list"])
 
@@ -133,6 +134,10 @@ def serialize_list_entry(entry: ListEntry) -> ListEntryResponse:
 async def get_list(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    q: Annotated[
+        str | None,
+        Query(max_length=200, description="Search across title fields and synonyms"),
+    ] = None,
     status_filter: Annotated[
         ListStatus | None,
         Query(alias="status", description="Filter by watchlist status."),
@@ -162,6 +167,9 @@ async def get_list(
     )
     if status_filter is not None:
         query = query.where(ListEntry.status == status_filter.value)
+    title_clause = title_filter_clause(q, db.get_bind().dialect.name)
+    if title_clause is not None:
+        query = query.where(title_clause)
     if not include_mature:
         query = query.where(~mature_anime_clause())
 

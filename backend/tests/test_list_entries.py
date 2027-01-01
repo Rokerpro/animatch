@@ -522,3 +522,44 @@ async def test_completing_a_title_fills_every_episode(
     # Rating a completed title leaves its progress alone.
     rated = await client.put("/api/list/154587", json={"rating": 8}, headers=headers)
     assert rated.json()["progress"] == 10
+
+
+@pytest.mark.asyncio
+async def test_list_title_search_combines_with_filters_and_stays_private(
+    client, db_session: AsyncSession, seeded_catalog, register_user
+):
+    await register_user("search-other@example.com")
+    await register_user("search-owner@example.com")
+    ids = {
+        user.email: user.id
+        for user in (await db_session.execute(select(User))).scalars()
+    }
+    owner = ids["search-owner@example.com"]
+    db_session.add_all(
+        [
+            ListEntry(user_id=owner, anime_id=154587, status="completed", rating=9),
+            ListEntry(user_id=owner, anime_id=16498, status="planning"),
+            ListEntry(user_id=owner, anime_id=113425, status="planning"),
+            ListEntry(
+                user_id=ids["search-other@example.com"], anime_id=20, status="planning"
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    async def found(**params: str) -> list[int]:
+        body = (await client.get("/api/list", params=params)).json()
+        assert body["pageInfo"]["total"] == len(body["items"])
+        return [item["animeId"] for item in body["items"]]
+
+    assert await found(q="beyond journeys") == [154587]
+    assert await found(q="titan", status="planning") == [16498]
+    assert await found(q="titan", status="completed") == []
+    assert sorted(await found(q="  ")) == [16498, 154587]
+    # A leftover search operator is matched as text, and quotes cannot break out.
+    assert await found(q="and") == await found(q="titan' OR 1=1") == []
+    # Another user's title is never found, and mature titles only on request.
+    assert await found(q="naruto") == []
+    assert await found(q="healer") == []
+    assert await found(q="healer", includeMature="true") == [113425]
+    assert (await client.get("/api/list", params={"q": "a" * 201})).status_code == 422
