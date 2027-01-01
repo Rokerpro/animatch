@@ -120,7 +120,7 @@ class Settings(BaseSettings):
     MATURE_TAG_MIN_RANK: int = 60
 
     # Minutes between checks for a re-synced catalog; 0 disables the refresher.
-    INDEX_REFRESH_MINUTES: int = 0
+    INDEX_REFRESH_MINUTES: int = 30
 
     # Interaction log for training future models (see app/services/rec_events.py).
     REC_EVENTS_ENABLED: bool = True

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Dump the database in DATABASE_URL to an encrypted file: backup-db.sh OUT_FILE
 #
-# Restore (asks for the passphrase):
-#   gpg --decrypt OUT_FILE | pg_restore --no-owner --no-privileges --dbname "$EMPTY_DATABASE_URL"
+# To restore, follow docs/maintenance.md.
 set -euo pipefail
 
 out=${1:?usage: backup-db.sh OUT_FILE}
