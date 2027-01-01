@@ -76,7 +76,9 @@ export function PrivacyPage() {
         </li>
         <li>
           <strong>MyAnimeList and AniList</strong> get the username you enter
-          when you import a list or make a card. Cover images load from AniList.
+          when you import a list or make a card. AniList also gets the IDs of
+          unfinished titles you are watching, to look up the next episode, but
+          not who is asking. Cover images load from AniList.
         </li>
         <li>
           <strong>Google Fonts</strong> supplies the fonts, so your browser
@@ -125,7 +127,9 @@ export function PrivacyPage() {
       </p>
       <p>
         Deleting your account does not remove taste cards, because they are not
-        tied to an account, or training copies made earlier.
+        tied to an account, or training copies made earlier. Encrypted database
+        backups, when switched on, are kept for 14 days, so deleted data can
+        stay in them until then.
       </p>
 
       <h2>Questions</h2>
