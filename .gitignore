@@ -57,6 +57,10 @@ coverage/
 *.pem
 *.key
 
+# Database backups and restores (docs/maintenance.md)
+*.dump
+*.dump.gpg
+
 # IDE & OS
 .vscode/
 .idea/
@@ -66,6 +70,10 @@ coverage/
 Thumbs.db
 
 .claude/worktrees/
+.claude/skills/
+.mcp.json
+skills-lock.json
+.neon
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
