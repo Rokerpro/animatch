@@ -24,8 +24,8 @@ export function PrivacyPage() {
         only as an Argon2 hash, so we cannot read it.
       </p>
       <p>
-        If you sign in with Google, we receive your name, email address and
-        Google account ID. We never see your Google password.
+        If you sign in with Google, we store your name, email address and Google
+        account ID. We never see your Google password.
       </p>
 
       <h2>Your list and taste</h2>
@@ -95,8 +95,8 @@ export function PrivacyPage() {
         </li>
         <li>
           <strong>Sentry</strong> gets technical error reports, only if error
-          reporting is switched on. It is set not to add personal details by
-          default.
+          reporting is switched on. A report can include details of the request
+          that failed.
         </li>
       </ul>
 
@@ -135,8 +135,10 @@ export function PrivacyPage() {
       <p>
         Deleting your account does not remove taste cards, because they are not
         tied to an account, or training copies made earlier. Encrypted database
-        backups, when switched on, are kept for 14 days, so deleted data can
-        stay in them until then.
+        backups, when switched on, are stored on GitHub for 14 days. This
+        project is public, so anyone signed in to GitHub can download the
+        encrypted file, but not read it without our passphrase. Deleted data can
+        stay in those copies.
       </p>
 
       <h2>Questions</h2>
