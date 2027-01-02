@@ -288,9 +288,9 @@ async def post_new_recommendations(
         for anime_id in liked_ids
         if anime_id not in listed_ids
     )
-    listed_franchises = {
+    known_franchises = {
         record.franchise_id
-        for anime_id in listed_ids
+        for anime_id in listed_ids | hidden_ids
         if (record := index.get(anime_id)) is not None
         and record.franchise_id is not None
     }
@@ -318,7 +318,7 @@ async def post_new_recommendations(
         include_mature=include_mature or current_user.show_mature,
         index=index,
         exclude_ids=listed_ids | hidden_ids | set(liked_ids),
-        exclude_franchise_ids=listed_franchises,
+        exclude_franchise_ids=known_franchises,
         strict_quality_floor=True,
         novelty_weights=novelty_weights if has_profile_signal else None,
         novelty_weight=settings.REC_NEW_NOVELTY_WEIGHT if has_profile_signal else 0.0,

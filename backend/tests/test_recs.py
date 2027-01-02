@@ -723,6 +723,29 @@ def test_profile_dropped_excluded(sample_index: VectorIndex):
     assert 5 not in [r.id for r in results]
 
 
+@pytest.mark.parametrize(
+    ("status", "sequel_shown"),
+    [
+        ("completed", True),
+        ("planning", False),
+        ("watching", False),
+        ("on_hold", False),
+        ("dropped", False),
+    ],
+)
+def test_profile_skips_the_rest_of_an_unfinished_series(
+    sample_index: VectorIndex, status: str, sequel_shown: bool
+):
+    sample_index.get(4).franchise_id = sample_index.get(5).franchise_id = 4
+    results = recommend_from_profile(
+        [{"anime_id": 4, "status": status}],
+        n=10,
+        quiz_prior_vec=sample_index.vec(4),
+        index=sample_index,
+    )
+    assert (5 in [r.id for r in results]) is sequel_shown
+
+
 def test_profile_planning_excluded(sample_index: VectorIndex):
     """Planning anime excluded from profile results."""
     user_items = [{"anime_id": 7, "status": "planning", "rating": None}]
