@@ -8,7 +8,7 @@ export function PrivacyPage() {
       <header className="page-header">
         <div>
           <PageTitle lead="Privacy" />
-          <p className="page-subtitle">Last updated 1 January 2027</p>
+          <p className="page-subtitle">Last updated 2 January 2027</p>
         </div>
       </header>
 
@@ -48,6 +48,10 @@ export function PrivacyPage() {
         Activity is set to be kept for 365 days, after which a clean-up job can
         delete it. Nothing is recorded in this log when you are signed out.
       </p>
+      <p>
+        We also count how many Ask requests you make each day, to apply the
+        weekly limit. We do not store what you typed.
+      </p>
 
       <h2>Taste cards and matches</h2>
       <p>
@@ -71,8 +75,9 @@ export function PrivacyPage() {
           <strong>A separate scoring service</strong>, when it is switched on,
           helps rank results. For similar titles it gets title IDs. For your
           personal picks it also gets the titles on your list, with their status
-          and rating, and the ones you marked as not interested. It does not get
-          your name, email or account ID.
+          and rating, your favourite picks from the quiz, and the ones you
+          marked as not interested. It does not get your name, email or account
+          ID.
         </li>
         <li>
           <strong>MyAnimeList and AniList</strong> get the username you enter
@@ -100,7 +105,9 @@ export function PrivacyPage() {
         The site runs on Cloudflare Pages, the API on Render in the United
         States, and the database on Neon. Like any host, they handle your IP
         address when you visit, and it can appear in server logs. We also use it
-        to limit how many requests one visitor can make.
+        to limit how many requests one visitor can make. The logs can also show
+        a MyAnimeList username someone enters, or your email address if a
+        message to you fails to send.
       </p>
 
       <h2>Cookies and browser storage</h2>
@@ -121,9 +128,9 @@ export function PrivacyPage() {
         <Link className="text-link" to="/settings">
           Settings
         </Link>{" "}
-        you can download your account details, list, quiz answers, hidden titles
-        and activity as a file. You can also delete your account, which removes
-        all of these from our database.
+        you can download your account details, list, quiz answers, hidden
+        titles, activity and daily Ask counts as a file. You can also delete
+        your account, which removes all of these from our database.
       </p>
       <p>
         Deleting your account does not remove taste cards, because they are not

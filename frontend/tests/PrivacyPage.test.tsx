@@ -27,7 +27,7 @@ function open(path: string) {
 it("serves the privacy page and links it from the footer", () => {
   open("/privacy");
   expect(screen.getByRole("heading", { name: "Privacy" })).toBeInTheDocument();
-  expect(screen.getByText("Last updated 1 January 2027")).toBeInTheDocument();
+  expect(screen.getByText("Last updated 2 January 2027")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "GitHub issues" })).toHaveAttribute(
     "href",
     "https://github.com/Rokerpro/animatch/issues"
