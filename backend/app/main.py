@@ -2,8 +2,10 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.anime import router as anime_router
@@ -54,6 +56,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info(f"Shutting down {settings.APP_NAME}")
 
 
+async def refuse_unstorable_value(_request: Request, exc: DBAPIError) -> JSONResponse:
+    """Answer 422 when PostgreSQL rejects a value, such as an id past its range."""
+    # Class 22 is "data exception". Anything else is a real fault and stays a 500.
+    if not (getattr(exc.orig, "sqlstate", None) or "").startswith("22"):
+        raise exc
+    logger.warning("Refused a value the database cannot store: %s", exc.orig)
+    return JSONResponse({"detail": "A value is out of range."}, status_code=422)
+
+
 def create_app() -> FastAPI:
     """Application factory for AniMatch FastAPI backend."""
     app = FastAPI(
@@ -63,6 +74,8 @@ def create_app() -> FastAPI:
         docs_url="/docs" if settings.ENVIRONMENT != "production" else None,
         redoc_url=None,
     )
+
+    app.add_exception_handler(DBAPIError, refuse_unstorable_value)
 
     # Session middleware for OAuth state management
     app.add_middleware(
