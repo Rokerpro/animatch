@@ -1657,12 +1657,11 @@ async def rebuild_index_from_db(session: AsyncSession) -> VectorIndex:
     result = await session.execute(stmt)
     anime_rows = result.scalars().all()
 
-    # Load prequel relations to identify which catalog items have a prequel in catalog
+    # Load prequel relations. The prequel itself may be missing from the catalog.
     from collections import defaultdict
 
     from app.models.anime import anime_relations, anime_tags
 
-    catalog_ids_set = {a.id for a in anime_rows}
     rel_stmt = select(
         anime_relations.c.anime_id,
         anime_relations.c.related_id,
@@ -1671,10 +1670,7 @@ async def rebuild_index_from_db(session: AsyncSession) -> VectorIndex:
     rel_res = await session.execute(rel_stmt)
     has_prequel: set[int] = set()
     for aid, rid, rtype in rel_res.fetchall():
-        if rtype in ("PREQUEL", "PARENT") and rid in catalog_ids_set:
-            has_prequel.add(aid)
-        elif rtype == "SEQUEL" and aid in catalog_ids_set:
-            has_prequel.add(rid)
+        has_prequel.add(rid if rtype == "SEQUEL" else aid)
 
     # Load tag ranks and spoiler flags from anime_tags association table
     tag_stmt = select(

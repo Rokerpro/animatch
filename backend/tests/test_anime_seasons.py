@@ -8,6 +8,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.anime import Anime, anime_relations
+from app.recs.engine import rebuild_index_from_db
 from app.services.anilist import parse_media_item
 from app.services.catalog_sync import CatalogSyncService
 
@@ -218,3 +219,15 @@ async def test_ovas_in_the_sequel_chain_are_listed_as_extras(client, db_session)
     ]
     # On the OVA's own page it stays in the main story as the current entry.
     assert main_ids(await seasons(client, 2)) == [1, 2, 3]
+
+
+@pytest.mark.asyncio
+async def test_index_counts_a_prequel_outside_the_catalog(seeded_catalog, db_session):
+    """A season whose prequel we don't have is still not a place to start."""
+    await db_session.execute(
+        insert(anime_relations),
+        [{"anime_id": 16498, "related_id": 99999999, "rel_type": "PREQUEL"}],
+    )
+    await db_session.commit()
+    index = await rebuild_index_from_db(db_session)
+    assert index.get(16498).has_prequel
