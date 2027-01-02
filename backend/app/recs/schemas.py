@@ -26,7 +26,8 @@ class RecResult(AnimeCard):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     reason: str = ""
-    similarity: float = Field(default=0.0, ge=0.0, le=1.0)
+    # None when the order doesn't come from a content match; cards then show no match.
+    similarity: float | None = Field(default=None, ge=0.0, le=1.0)
     raw_cosine: float | None = None
     rank_sim: float | None = None
     rank_taste: float | None = None

@@ -651,9 +651,7 @@ def recs_demo(
                 year_str = str(r.year) if r.year else "N/A"
                 fmt_str = (r.format or "N/A")[:7]
                 final_str = (
-                    f"{r.final_score:.4f}"
-                    if r.final_score is not None
-                    else f"{r.similarity:.4f}"
+                    f"{r.final_score:.4f}" if r.final_score is not None else "N/A"
                 )
                 pre_mmr_str = (
                     f"#{r.pre_mmr_rank}" if r.pre_mmr_rank is not None else "N/A"

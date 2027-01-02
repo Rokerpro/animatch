@@ -1136,10 +1136,13 @@ def recommend_from_quiz(
                 else 0.0
             )
         final_scores = final_scores + novelty_weight * novelty_scores
+    # The content match says nothing about the ranker's order, so it isn't shown with it.
+    content_scores = final_scores
     if ml_ranker is not None and user_items:
         final_scores = apply_ml_rank(
             final_scores, candidates, user_items, index, ml_ranker
         )
+    ml_ranked = final_scores is not content_scores
 
     # Collapse franchises to one entry per franchise
     collapsed = _collapse_franchises(
@@ -1199,7 +1202,9 @@ def recommend_from_quiz(
                 is_adult=rec.is_adult,
                 genres=rec.genres,
                 reason=explanation.reason,
-                similarity=min(max(cand_score.raw_cosine, 0.0), 1.0),
+                similarity=(
+                    None if ml_ranked else min(max(cand_score.raw_cosine, 0.0), 1.0)
+                ),
                 raw_cosine=round(float(cand_score.raw_cosine), 4),
                 rank_sim=round(float(cand_score.rank_sim), 4),
                 quality_score=round(float(cand_score.quality_score), 4),
@@ -1318,7 +1323,6 @@ def recommend_from_profile(
                     is_adult=rec.is_adult,
                     genres=rec.genres,
                     reason=explanation.reason,
-                    similarity=round(float(rec.quality_pct), 4),
                     quality_score=round(float(cs.quality_score), 4),
                     final_score=round(float(cs.final_score), 4),
                     pre_mmr_rank=cs.pre_mmr_rank,
@@ -1337,10 +1341,13 @@ def recommend_from_profile(
     taste_cos = cand_matrix @ taste_vec
     taste_scores = _relevance_scores(taste_cos)
     final_scores = compute_final_score(taste_scores, cand_q_scores)
+    # The content match says nothing about the ranker's order, so it isn't shown with it.
+    content_scores = final_scores
     if ml_ranker is not None:
         final_scores = apply_ml_rank(
             final_scores, candidates, user_items, index, ml_ranker
         )
+    ml_ranked = final_scores is not content_scores
 
     # Collapse franchises to one entry per franchise
     collapsed = _collapse_franchises(
@@ -1410,7 +1417,9 @@ def recommend_from_profile(
                 is_adult=rec.is_adult,
                 genres=rec.genres,
                 reason=explanation.reason,
-                similarity=min(max(cand_score.raw_cosine, 0.0), 1.0),
+                similarity=(
+                    None if ml_ranked else min(max(cand_score.raw_cosine, 0.0), 1.0)
+                ),
                 raw_cosine=round(float(cand_score.raw_cosine), 4),
                 rank_taste=(
                     round(float(cand_score.rank_taste), 4)
