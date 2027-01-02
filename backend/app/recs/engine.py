@@ -499,6 +499,7 @@ def _collapse_franchises(
     quality_scores: np.ndarray,
     index: VectorIndex,
     rank_tastes: np.ndarray | None = None,
+    started_ids: Iterable[int] = (),
 ) -> list[CandidateScore]:
     """Collapses candidate items by franchise: one entry per franchise per list.
 
@@ -506,11 +507,16 @@ def _collapse_franchises(
     canonical entry point (the earliest-aired TV title, or the earliest movie if
     no TV title exists).  If the canonical entry point is not in the candidate list
     (e.g. excluded or filtered), falls back to the earliest-aired available title
-    of the preferred format.  Standalone items (franchise_id is None) are
+    of the preferred format.  That fallback skips titles with a prequel, and drops
+    the franchise if nothing else is left, unless one of ``started_ids`` (the user's
+    own titles) belongs to it.  Standalone items (franchise_id is None) are
     preserved individually.
     """
     from collections import defaultdict
 
+    started_franchises = {
+        rec.franchise_id for i in started_ids if (rec := index.get(i)) is not None
+    }
     groups: dict[Any, list[int]] = defaultdict(list)
     for pos, cand_idx in enumerate(candidate_indices):
         rec = index.records[cand_idx]
@@ -521,6 +527,18 @@ def _collapse_franchises(
 
     collapsed: list[CandidateScore] = []
     for group_key, positions in groups.items():
+        fid = group_key[1] if group_key[0] == "franchise" else None
+        if fid is not None and fid not in started_franchises:
+            members = [index.records[candidate_indices[p]] for p in positions]
+            if index.franchise_entry_points.get(fid) not in {m.id for m in members}:
+                positions = [
+                    p
+                    for p, m in zip(positions, members, strict=True)
+                    if not m.has_prequel
+                ]
+                if not positions:
+                    continue
+
         # Find best-scoring member in this group
         best_pos = positions[0]
         best_score = float(final_scores[best_pos])
@@ -537,8 +555,7 @@ def _collapse_franchises(
         )
         best_quality = float(quality_scores[best_pos])
 
-        if group_key[0] == "franchise":
-            fid = group_key[1]
+        if fid is not None:
             canonical_id = index.franchise_entry_points.get(fid)
             # Check if canonical entry point is among the available candidate positions
             canonical_pos = next(
@@ -719,6 +736,7 @@ def recommend_similar(
         quality_scores=cand_q_scores,
         index=index,
         rank_tastes=taste_scores,
+        started_ids=exclude_ids,
     )
 
     collapsed_cand_indices = [c.cand_idx for c in collapsed]
@@ -1305,6 +1323,7 @@ def recommend_from_profile(
             rank_sims=dummy_zeros,
             quality_scores=cand_q_scores,
             index=index,
+            started_ids=exclude_ids,
         )
         selected_scores = collapsed[:n]
         results: list[RecResult] = []
@@ -1367,6 +1386,7 @@ def recommend_from_profile(
         quality_scores=cand_q_scores,
         index=index,
         rank_tastes=taste_scores,
+        started_ids=exclude_ids,
     )
 
     collapsed_cand_indices = [c.cand_idx for c in collapsed]

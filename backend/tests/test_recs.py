@@ -1351,6 +1351,27 @@ def test_monogatari_entry_point():
     assert franchise_recs[0].id == 201
 
 
+def test_later_season_needs_its_first_season(sample_index: VectorIndex):
+    """A sequel isn't shown when its first season can't be, unless the user saw it."""
+    first, sequel = sample_index.get(4), sample_index.get(5)
+    first.franchise_id = sequel.franchise_id = 4
+    sample_index.franchise_entry_points[4] = 4
+    sequel.has_prequel = True
+    first.is_mature = True  # filtered out
+
+    def shown(items: list[dict]) -> bool:
+        results = recommend_from_profile(
+            items, n=10, quiz_prior_vec=sample_index.vec(5), index=sample_index
+        )
+        return 5 in [r.id for r in results]
+
+    assert not shown([])
+    assert shown([{"anime_id": 4, "status": "completed"}])
+
+    sequel.has_prequel = False  # a side story stands on its own
+    assert shown([])
+
+
 def test_movie_only_franchise_entry_point():
     """If franchise has no TV series, the earliest-aired MOVIE is the entry point."""
     catalog = [
