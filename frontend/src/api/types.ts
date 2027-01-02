@@ -75,7 +75,7 @@ export interface Explanation {
 }
 export interface Recommendation extends AnimeCardData {
   reason?: string;
-  similarity?: number;
+  similarity?: number | null;
   rawCosine?: number | null;
   rankSim?: number | null;
   rankTaste?: number | null;

@@ -205,8 +205,9 @@ async def test_for_you_uses_ranker_and_logs_version(
             headers=headers,
         )
     set_handler(lambda r: httpx.Response(503))
-    plain = [r["id"] for r in (await client.get("/api/recs/me?n=5")).json()]
-    assert len(plain) >= 2
+    body = (await client.get("/api/recs/me?n=5")).json()
+    plain = [r["id"] for r in body]
+    assert len(plain) >= 2 and all(r["similarity"] is not None for r in body)
 
     favourite = plain[-1]
 
@@ -218,8 +219,9 @@ async def test_for_you_uses_ranker_and_logs_version(
 
     ml_client.reset_ml_state()
     set_handler(boost)
-    ranked = [r["id"] for r in (await client.get("/api/recs/me?n=5")).json()]
-    assert ranked[0] == favourite
+    ranked = (await client.get("/api/recs/me?n=5")).json()
+    assert ranked[0]["id"] == favourite
+    assert all(r["similarity"] is None for r in ranked)  # not what ordered them
 
     db_session.expire_all()
     rows = (
@@ -272,7 +274,9 @@ async def test_new_recs_use_discovery_ranker_only_with_a_profile(
     ml_client.reset_ml_state()
     set_handler(boost)
     response = await client.post("/api/recs/new?n=5", json=quiz, headers=headers)
-    assert [r["id"] for r in response.json()["results"]][0] == favourite
+    ranked = response.json()["results"]
+    assert ranked[0]["id"] == favourite
+    assert all(r["similarity"] is None for r in ranked)
 
     db_session.expire_all()
     versions = [
