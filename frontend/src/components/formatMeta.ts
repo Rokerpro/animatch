@@ -130,3 +130,13 @@ export function extraMeta(extra: ExtraItem): string {
     .filter(Boolean)
     .join(", ");
 }
+
+/**
+ * AniList keeps a 230px copy of each cover beside the 460px one, about a third
+ * of the download. Other addresses come back unchanged.
+ */
+export function smallCover<T extends string | null | undefined>(
+  url: T
+): T | string {
+  return url ? url.replace("/cover/large/", "/cover/medium/") : url;
+}

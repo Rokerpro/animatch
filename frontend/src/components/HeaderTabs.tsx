@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { X, type LucideProps } from "lucide-react";
 import { useAnimeDetail } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
+import { smallCover } from "./formatMeta";
 import { onMenuKeyDown } from "./menuKeys";
 
 export type PageLink = {
@@ -103,7 +104,7 @@ function TabThumb({ tab }: { tab: OpenTab }) {
       style={{
         backgroundColor: tab.coverColor ?? undefined,
         backgroundImage: tab.coverImage
-          ? `url("${encodeURI(tab.coverImage)}")`
+          ? `url("${encodeURI(smallCover(tab.coverImage))}")`
           : undefined,
       }}
     />

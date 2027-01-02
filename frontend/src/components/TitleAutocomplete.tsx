@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "../api/client";
 import type { AnimeCardData } from "../api/types";
+import { smallCover } from "./formatMeta";
 
 interface TitleAutocompleteProps {
   includeMature: boolean;
@@ -182,7 +183,7 @@ export function TitleAutocomplete({
                   onClick={() => choose(anime)}
                   role="option"
                 >
-                  <img alt="" src={anime.coverImage ?? ""} />
+                  <img alt="" src={smallCover(anime.coverImage) ?? ""} />
                   <span className="autocomplete-option-copy">
                     <span className="autocomplete-option-title">
                       {anime.title}

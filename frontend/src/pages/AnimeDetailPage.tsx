@@ -128,6 +128,7 @@ export function AnimeDetailPage() {
           <PosterImage
             alt={anime.title}
             color={anime.coverColor}
+            large
             src={anime.coverImage}
           />
         </div>

@@ -111,7 +111,7 @@ function ShowcaseCover({
       style={style}
       to={`/anime/${title.id}`}
     >
-      <PosterImage alt="" color={cover.color} src={cover.src} />
+      <PosterImage alt="" color={cover.color} large src={cover.src} />
     </Link>
   );
 }
