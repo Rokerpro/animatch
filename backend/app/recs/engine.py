@@ -1270,10 +1270,19 @@ def recommend_from_profile(
         for item in user_items
         if item.get("anime_id") or item.get("id")
     }
+    # A sequel only makes sense once everything listed from its series is completed.
+    unfinished_franchises = {
+        rec.franchise_id
+        for item in user_items
+        if (item.get("status") or "").lower() != "completed"
+        and (rec := index.get(item.get("anime_id") or item.get("id"))) is not None
+        and rec.franchise_id is not None
+    }
 
     candidates = _filter_and_relax_candidates(
         index,
         exclude_ids=exclude_ids,
+        exclude_franchise_ids=unfinished_franchises,
         include_mature=include_mature,
         n=n,
     )

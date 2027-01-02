@@ -179,6 +179,25 @@ async def test_new_recs_user_isolation_exclusions_modes_maturity_and_determinism
     assert [item["id"] for item in repeated.json()["results"]] == ids
 
 
+@pytest.mark.asyncio
+async def test_new_recs_skip_the_series_of_a_hidden_title(
+    client, register_user, new_rec_index
+):
+    headers = await register_and_token(client, register_user, "hidden-new@example.com")
+    quiz = {"quiz_answers": {"mood": "epic"}}
+
+    async def ids() -> list[int]:
+        response = await client.post("/api/recs/new?n=10", json=quiz, headers=headers)
+        assert response.status_code == 200, response.text
+        return [item["id"] for item in response.json()["results"]]
+
+    hidden, sibling = (await ids())[:2]
+    new_rec_index.get(hidden).franchise_id = 987654
+    new_rec_index.get(sibling).franchise_id = 987654
+    await client.put(f"/api/recs/feedback/{hidden}", headers=headers)
+    assert not {hidden, sibling} & set(await ids())
+
+
 def test_new_recs_novelty_ranks_underexplored_genre_and_cannot_bypass_quality(
     monkeypatch,
 ):
