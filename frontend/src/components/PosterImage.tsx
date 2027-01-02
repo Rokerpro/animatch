@@ -1,11 +1,14 @@
 import { useState, type CSSProperties } from "react";
 import { ImageIcon } from "lucide-react";
+import { smallCover } from "./formatMeta";
 
 type PosterImageProps = {
   src: string | null | undefined;
   alt: string;
   color?: string | null;
   className?: string;
+  /** Full-size art, for the few places where the cover is the focus. */
+  large?: boolean;
 };
 
 export function PosterImage({
@@ -13,10 +16,13 @@ export function PosterImage({
   alt,
   color,
   className = "",
+  large,
 }: PosterImageProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const failed = Boolean(src && failedSrc === src);
-  const showImage = Boolean(src && !failed);
+  const [failed, setFailed] = useState<string[]>([]);
+  const shown = [large ? src : smallCover(src), src].find(
+    (url) => url && !failed.includes(url)
+  );
+  const fail = (url: string) => setFailed((urls) => [...urls, url]);
   // AniList's cover color tints the frame while the image loads.
   const style: CSSProperties | undefined = color
     ? { backgroundColor: `color-mix(in srgb, ${color} 22%, var(--surface))` }
@@ -24,29 +30,29 @@ export function PosterImage({
 
   return (
     <div
-      className={`poster-art${showImage ? " has-image" : ""} ${className}`.trim()}
+      className={`poster-art${shown ? " has-image" : ""} ${className}`.trim()}
       style={style}
     >
-      {!showImage && (
+      {!shown && (
         <span aria-hidden="true" className="poster-art-placeholder">
           <ImageIcon size={24} strokeWidth={1.5} />
         </span>
       )}
-      {!showImage && (
+      {!shown && (
         <span className="sr-only">
           {src ? "Image failed to load" : "Cover unavailable"}
         </span>
       )}
-      {src && !failed && (
+      {shown && (
         <img
           alt={alt}
           decoding="async"
           loading="lazy"
-          onError={() => setFailedSrc(src)}
-          src={src}
+          onError={() => fail(shown)}
+          src={shown}
           onLoad={(e) => {
             if ((e.target as HTMLImageElement).naturalWidth === 0) {
-              setFailedSrc(src);
+              fail(shown);
             }
           }}
         />
