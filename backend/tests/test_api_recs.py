@@ -281,3 +281,60 @@ async def test_quiz_signed_in_requires_csrf_token(
     )
     assert allowed.status_code == 200
     assert allowed.json()["quizVecStored"] is True
+
+
+@pytest.mark.asyncio
+async def test_recs_start_blends_two_titles(client: AsyncClient, monkeypatch):
+    from app.api import recs
+
+    quiet = ["Iyashikei", "Travel", "Rural"]
+    crime = ["Detective", "Crime", "Conspiracy"]
+    catalog = [
+        (1, "Quiet Seed", ["Slice of Life"], quiet, False),
+        (2, "Crime Seed", ["Mystery"], crime, False),
+        (3, "Quiet Only", ["Slice of Life"], quiet, False),
+        (4, "Crime Only", ["Mystery"], crime, False),
+        (5, "Fits Both", ["Mystery"], quiet[:2] + crime[:2], False),
+        (6, "Mature Both", ["Mystery"], quiet + crime, True),
+        (7, "Unrelated Seed", ["Sports"], ["Football"], False),
+    ]
+    index = VectorIndex.build(
+        [
+            {
+                "id": anime_id,
+                "title_english": title,
+                "franchise_id": anime_id,
+                "average_score": 80,
+                "popularity": 1000,
+                "episodes": 12,
+                "season_year": 2020,
+                "status": "FINISHED",
+                "format": "TV",
+                "is_adult": adult,
+                "genres": genres,
+                "tags": [{"name": tag, "rank": 90} for tag in tags],
+            }
+            for anime_id, title, genres, tags, adult in catalog
+        ]
+    )
+    monkeypatch.setattr(recs, "get_index", lambda: index)
+
+    async def blend(ids: list[int], **extra: bool) -> tuple[int, list[dict] | dict]:
+        response = await client.post(
+            "/api/recs/start", json={"liked_ids": ids, "match_all": True, **extra}
+        )
+        return response.status_code, response.json()
+
+    status_code, rows = await blend([1, 2])
+    assert status_code == 200
+    assert [row["id"] for row in rows] == [5]
+    assert "Quiet Seed" in rows[0]["reason"] and "Crime Seed" in rows[0]["reason"]
+    # The first chips shown name something from each title.
+    shared = rows[0]["explanation"]["sharedTags"]
+    assert set(shared[:2]) & set(quiet) and set(shared[:2]) & set(crime)
+
+    assert await blend([1, 7]) == (200, [])
+    _, rows = await blend([1, 2], include_mature=True)
+    assert {row["id"] for row in rows} == {5, 6}
+    for ids, expected in [([1, 1], 422), ([1], 422), ([1, 999], 404), ([1, 6], 404)]:
+        assert (await blend(ids))[0] == expected, ids

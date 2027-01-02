@@ -6017,6 +6017,12 @@
             ],
             "title": "Liked Ids"
           },
+          "match_all": {
+            "type": "boolean",
+            "title": "Match All",
+            "description": "Only return titles that fit every liked title; needs at least 2.",
+            "default": false
+          },
           "include_mature": {
             "type": "boolean",
             "title": "Include Mature",

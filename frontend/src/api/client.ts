@@ -196,11 +196,16 @@ export const api = {
       body: JSON.stringify({ answers, includeMature }),
     });
   },
-  startRecommendations: (likedIds: number[], includeMature: boolean) =>
+  startRecommendations: (
+    likedIds: number[],
+    includeMature: boolean,
+    matchAll?: boolean
+  ) =>
     request<Recommendation[]>("/api/recs/start", {
       method: "POST",
       body: JSON.stringify({
         liked_ids: likedIds,
+        match_all: matchAll,
         include_mature: includeMature,
       }),
     }),

@@ -29,6 +29,7 @@ from app.core.security import (
 )
 from app.db.session import get_db
 from app.models.list_entry import ListEntry
+from app.models.natural_language_usage import NaturalLanguageUsage
 from app.models.rec_feedback import RecFeedback
 from app.models.user import User
 from app.schemas.errors import ApiErrorResponse
@@ -558,6 +559,11 @@ async def export_me(
         .where(RecFeedback.user_id == current_user.id)
         .order_by(RecFeedback.anime_id)
     )
+    ask_usage = await db.execute(
+        select(NaturalLanguageUsage.usage_date, NaturalLanguageUsage.request_count)
+        .where(NaturalLanguageUsage.user_id == current_user.id)
+        .order_by(NaturalLanguageUsage.usage_date)
+    )
     data = {
         "exported_at": datetime.now(UTC).isoformat(),
         "account": {
@@ -572,6 +578,9 @@ async def export_me(
         "list": entries,
         "not_interested_anime_ids": list(hidden.scalars().all()),
         "recommendation_events": await user_events(db, current_user.id),
+        "ask_requests": [
+            {"date": day.isoformat(), "count": count} for day, count in ask_usage
+        ],
     }
     return JSONResponse(
         data,

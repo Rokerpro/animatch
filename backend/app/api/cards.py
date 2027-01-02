@@ -46,6 +46,8 @@ from app.services.taste_card import (
 router = APIRouter(tags=["cards"])
 
 FRESH_FOR = timedelta(hours=24)
+# Cards name real people: crawlers may read them for link previews, not list them.
+NOINDEX = {"X-Robots-Tag": "noindex"}
 SITE_NAMES: dict[ListService, str] = {"mal": "MyAnimeList", "anilist": "AniList"}
 create_limit = Depends(throttle("cards", "RATE_LIMIT_CARDS_PER_MINUTE"))
 read_limit = Depends(throttle("catalog", "RATE_LIMIT_CATALOG_PER_MINUTE"))
@@ -201,8 +203,9 @@ SavedCard = Annotated[TasteCard, Depends(saved_card)]
 @router.get(
     "/cards/{slug}", response_model=SavedCardResponse, dependencies=[read_limit]
 )
-async def get_card(row: SavedCard) -> SavedCardResponse:
+async def get_card(row: SavedCard, response: Response) -> SavedCardResponse:
     """A saved taste card or comparison."""
+    response.headers.update(NOINDEX)
     return _response(row)
 
 
@@ -226,7 +229,9 @@ async def get_card_image(row: SavedCard) -> Response:
     """The preview image as a PNG."""
     png = await run_in_threadpool(render_card, _data(row))
     return Response(
-        png, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"}
+        png,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=3600", **NOINDEX},
     )
 
 
@@ -245,7 +250,9 @@ async def share_card(row: SavedCard) -> HTMLResponse:
     site = settings.FRONTEND_URL.rstrip("/")
     image = f"{site}/api/cards/{row.slug}/image"
     title, text, url = escape(title), escape(text), escape(site + path)
-    return HTMLResponse(f"""<!doctype html>
+    return HTMLResponse(
+        headers=NOINDEX,
+        content=f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{title}</title>
 <meta name="description" content="{text}">
 <meta property="og:site_name" content="AniMatch">
@@ -256,4 +263,5 @@ async def share_card(row: SavedCard) -> HTMLResponse:
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="refresh" content="0;url={url}">
-</head><body><a href="{url}">Open the card</a></body></html>""")
+</head><body><a href="{url}">Open the card</a></body></html>""",
+    )

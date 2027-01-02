@@ -145,18 +145,14 @@ def shared_salient_features(
     query_tags = {
         tag
         for tag, rank in query_record.raw_tag_ranks.items()
-        if rank >= min_tag_rank
-        and tag not in query_record.tag_spoilers
-        and is_salient_tag(tag)
+        if rank >= min_tag_rank and tag not in query_record.tag_spoilers
     }
     item_tags = {
         tag
         for tag, rank in item_record.raw_tag_ranks.items()
-        if rank >= min_tag_rank
-        and tag not in item_record.tag_spoilers
-        and is_salient_tag(tag)
+        if rank >= min_tag_rank and tag not in item_record.tag_spoilers
     }
-    for tag in query_tags & item_tags:
+    for tag in filter(is_salient_tag, query_tags & item_tags):
         offset = index.tag_start + index.all_tags.index(tag)
         features.append((tag, float(query_vec[offset] * item_vec[offset])))
     features.sort(key=lambda item: (-item[1], item[0].casefold()))

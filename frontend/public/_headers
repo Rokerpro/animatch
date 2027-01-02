@@ -6,3 +6,10 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Shared results name real people, so they stay out of search engines.
+/card/*
+  X-Robots-Tag: noindex
+
+/match/*
+  X-Robots-Tag: noindex

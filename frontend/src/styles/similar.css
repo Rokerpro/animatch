@@ -82,6 +82,26 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
+.similar-blend {
+  flex: 1 1 100%;
+}
+
+.similar-blend > p {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+
+.similar-blend-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.similar-blend .title-autocomplete {
+  max-width: 420px;
+  flex: 1 1 260px;
+}
+
 @media (max-width: 640px) {
   .similar-cover {
     width: 72px;

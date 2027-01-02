@@ -176,6 +176,11 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
           </>
         )}
       </p>
+      {!isLogin && (
+        <p className="auth-switch">
+          See <Link to="/privacy">what we store about you</Link>.
+        </p>
+      )}
     </AuthLayout>
   );
 }

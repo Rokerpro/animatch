@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.models.natural_language_usage import NaturalLanguageUsage
 from app.models.rec_event import RecEvent
 from app.models.user import User
 from app.recs.engine import rebuild_index_from_db
@@ -149,8 +150,17 @@ async def test_undo_hide_survives_a_failed_event_write(
 async def test_export_and_account_deletion(client, indexed, register_user, db_session):
     headers = {"X-CSRF-Token": await register_user("ev-gdpr@example.com")}
     await client.put("/api/list/16498", json={"status": "watching"}, headers=headers)
+    user_id = await db_session.scalar(
+        select(User.id).where(User.email == "ev-gdpr@example.com")
+    )
+    today = datetime.now(UTC).date()
+    db_session.add(
+        NaturalLanguageUsage(user_id=user_id, usage_date=today, request_count=2)
+    )
+    await db_session.commit()
 
     exported = (await client.get("/api/auth/me/export")).json()
+    assert exported["ask_requests"] == [{"date": today.isoformat(), "count": 2}]
     assert [e["event_type"] for e in exported["recommendation_events"]] == [
         "add_to_list"
     ]
@@ -158,6 +168,7 @@ async def test_export_and_account_deletion(client, indexed, register_user, db_se
     deleted = await client.delete("/api/auth/me", headers=headers)
     assert deleted.status_code == 200
     assert await events(db_session) == []
+    assert (await db_session.execute(select(NaturalLanguageUsage.id))).all() == []
 
 
 @pytest.mark.asyncio
